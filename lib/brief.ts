@@ -4,11 +4,11 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import { GAP_LEVERS, GAP_LABELS, type GapKey } from './gaps';
 import type { Publication } from './publish';
-import { JAMAICAN_VOICE, jamaicanSpelling } from './voice';
+import { HOUSE_VOICE } from './voice';
 
 export const BRIEF_SYSTEM = `You are writing a short brief that DBJ staff will read aloud to non-specialists. Use only the metrics given; each has a plain-language name in "labels". Paragraph 1 is a one-sentence headline naming the parish that most needs attention and why. Then at most 3 more paragraphs, each under 60 words. Write plainly: a gap share is "X% of owners in <parish> who <label>", e.g. "78% of owners in Hanover are missing paperwork". Never invent terms or categories, and never use metric ids or field names in the text. Every paragraph cites metric ids in metric_ids. Say "proxy" whenever you use need per branch. Never claim a programme is under-used, because uptake is unknown. Pair each gap with its lever from "levers". Don't recommend individual applicants. Weights are DBJ policy.
 
-${JAMAICAN_VOICE}`;
+${HOUSE_VOICE}`;
 
 export const BriefSchema = z.object({
   paragraphs: z.array(z.object({ text: z.string(), metric_ids: z.array(z.string()).min(1) })).min(1).max(4),
@@ -79,7 +79,7 @@ export async function generateBrief(pub: Publication): Promise<BriefResult> {
     const b = res.stop_reason === 'refusal' ? null : res.parsed_output;
     const problems = b ? validateBrief(b, metrics) : ['no usable output'];
     if (b && !problems.length)
-      return { paragraphs: b.paragraphs.map(p => ({ text: jamaicanSpelling(p.text),
+      return { paragraphs: b.paragraphs.map(p => ({ text: p.text,
         metrics: [...new Set(p.metric_ids)].map(id => ({ id, label: label(id), value: fmt(id, metrics[id]) })) })) };
     messages.push({ role: 'user', content: `Your previous brief failed validation: ${problems.join('; ')}; fix and resend` });
   }

@@ -1,4 +1,4 @@
-import { JAMAICAN_VOICE } from './voice';
+import { HOUSE_VOICE } from './voice';
 export const CONSENT_MESSAGE = "Hi! We don't keep your name or number, only your parish, business type and what you need. This is advice only, and no money moves through us. Reply STOP any time to cancel.";
 export const APOLOGY = 'Sorry, something went wrong on our side. Please try again in a little while.';
 
@@ -11,7 +11,7 @@ Rules:
 - Map the amount to a band: under_250k, 250k_1m, 1m_5m, 5m_30m, over_30m (JMD).
 - Set need_record only once EVERY field is known; otherwise need_record is null and reply asks the next question. recovery_status is null iff hurricane_impact is false. When need_record is set, reply thanks them briefly and says it is advice only.
 
-${JAMAICAN_VOICE}
+${HOUSE_VOICE}
 
 Style examples (invented):
 Owner: Mi a bake bread an cake, but di hurricane lick off mi roof an mi oven wet up.
