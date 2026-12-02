@@ -1,0 +1,36 @@
+import type Anthropic from '@anthropic-ai/sdk';
+import { claudeTurn } from './claude';
+import { CONSENT_MESSAGE, APOLOGY } from './prompts';
+import { getDb, insertNeed } from './db';
+import type { NeedRecord } from './schema';
+
+const IDLE_MS = 30 * 60_000;
+// ponytail: in-memory Map, single process; lost on restart by design (nothing persisted).
+export const _sessions = new Map<string, { history: Anthropic.MessageParam[]; lastSeen: number }>();
+
+export async function handleMessage(sessionKey: string, text: string): Promise<{ reply: string; record: NeedRecord | null }> {
+  const now = Date.now();
+  for (const [k, s] of _sessions) if (now - s.lastSeen > IDLE_MS) _sessions.delete(k);
+  const isNew = !_sessions.has(sessionKey);
+  const s = _sessions.get(sessionKey) ?? { history: [], lastSeen: now };
+  _sessions.set(sessionKey, s);
+  s.lastSeen = now;
+  s.history.push({ role: 'user', content: text });
+
+  let turn = null;
+  for (let i = 0; i < 2 && !turn; i++) {
+    try { turn = await claudeTurn(s.history); } catch { turn = null; }
+  }
+  if (!turn) {
+    console.error('intake_failed');
+    _sessions.delete(sessionKey);
+    return { reply: APOLOGY, record: null };
+  }
+  s.history.push({ role: 'assistant', content: turn.reply });
+  const reply = isNew ? `${CONSENT_MESSAGE}\n\n${turn.reply}` : turn.reply;
+  if (turn.need_record) {
+    insertNeed(getDb(), turn.need_record);
+    _sessions.delete(sessionKey);
+  }
+  return { reply, record: turn.need_record };
+}
