@@ -12,7 +12,7 @@ const marcia: NeedRecord = { parish: 'St. Elizabeth', sector: 'Food & bakery', d
   missing_docs: ['tax_compliance_certificate'], owner_category: 'women' };
 const queue = (...r: unknown[]) => r.forEach(x => vi.mocked(claudeTurn).mockResolvedValueOnce(x as never));
 
-beforeEach(() => { _sessions.clear(); vi.mocked(claudeTurn).mockReset(); getDb().$client.exec('DELETE FROM needs'); });
+beforeEach(() => { _sessions.clear(); vi.mocked(claudeTurn).mockReset(); (getDb() as any).$client.exec('DELETE FROM needs'); });
 afterEach(() => vi.useRealTimers());
 
 test('saves record and discards transcript when Claude returns a complete record', async () => {
