@@ -9,14 +9,14 @@ const uuid = () => typeof crypto.randomUUID === 'function' ? crypto.randomUUID()
 
 export default function Intake() {
   const [sessionId, setSessionId] = useState('');
-  useEffect(() => setSessionId(uuid()), []); // client-only: crypto in render breaks prerender
+  useEffect(() => { setSessionId(uuid()); }, []); // client-only: crypto in render breaks prerender
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [msgs, busy]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs, busy]); // braces: scrollIntoView may return a Promise, which React would call as cleanup
 
   async function send(e: React.FormEvent) {
     e.preventDefault();

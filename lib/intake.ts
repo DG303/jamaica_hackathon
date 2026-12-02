@@ -4,6 +4,7 @@ import { CONSENT_MESSAGE, APOLOGY } from './prompts';
 import { getDb, insertNeed } from './db';
 import type { NeedRecord } from './schema';
 import { closingMessage } from './programmes';
+import { jamaicanSpelling } from './voice';
 
 const IDLE_MS = 30 * 60_000;
 // ponytail: in-memory Map, single process; lost on restart by design (nothing persisted).
@@ -48,7 +49,8 @@ async function inner(sessionKey: string, text: string): Promise<{ reply: string;
   }
   if (!turn) return fail(sessionKey);
   s.history.push({ role: 'assistant', content: turn.reply });
-  let reply = s.consentShown ? turn.reply : `${CONSENT_MESSAGE}\n\n${turn.reply}`;
+  const said = jamaicanSpelling(turn.reply);
+  let reply = s.consentShown ? said : `${CONSENT_MESSAGE}\n\n${said}`;
   s.consentShown = true;
   if (turn.need_record) {
     try { insertNeed(getDb(), turn.need_record); } catch { return fail(sessionKey); }
