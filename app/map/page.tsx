@@ -4,6 +4,7 @@ import { latestPublication } from '@/lib/publish';
 import { GAP_LABELS } from '@/lib/gaps';
 import PublishButton from './PublishButton';
 import ParishMap from './MapLoader';
+import BriefPanel from './BriefPanel';
 
 export const dynamic = 'force-dynamic';
 const SRC = 'Synthetic + live demo', PARTNER_SRC = 'Public info';
@@ -54,6 +55,7 @@ export default function MapPage() {
           </tr>
         ))}</tbody>
       </table>
+      <BriefPanel />
     </main>
   );
 }
