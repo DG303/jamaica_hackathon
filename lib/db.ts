@@ -1,4 +1,6 @@
 import Database from 'better-sqlite3';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { sqliteTable, integer, text } from 'drizzle-orm/sqlite-core';
 import type { NeedRecord } from './schema';
@@ -27,9 +29,10 @@ export type Db = BetterSQLite3Database;
 const cache = new Map<string, Db>();
 
 // ponytail: CREATE TABLE IF NOT EXISTS instead of drizzle-kit migrations; add drizzle-kit when moving to Postgres.
-export function getDb(path: string = process.env.DB_PATH ?? 'data/app.db'): Db {
+export function getDb(path: string = process.env.DB_PATH ?? resolve(process.cwd(), 'data/app.db')): Db {
   let db = cache.get(path);
   if (!db) {
+    if (path !== ':memory:') mkdirSync(dirname(resolve(path)), { recursive: true });
     const sqlite = new Database(path);
     sqlite.exec(`
       CREATE TABLE IF NOT EXISTS needs (
