@@ -49,7 +49,7 @@ test('concurrent messages on one key are serialized: one insert, one consent', a
   expect(allNeeds(getDb())).toHaveLength(2); // sequential: second starts a fresh session after first saved
   expect(a.reply).toContain(CONSENT_MESSAGE); expect(b.reply).toContain(CONSENT_MESSAGE);
   const calls = vi.mocked(claudeTurn).mock.calls.map(c => c[0].map(m => m.content));
-  expect(calls).toEqual([['one'], ['two']]);
+  expect(calls).toEqual([['one', 'A'], ['two', 'B']]); // separate sessions (arrays are live refs)
 });
 test('concurrent non-final turns keep history order, consent once', async () => {
   queue({ reply: 'A', need_record: null }, { reply: 'B', need_record: null });
