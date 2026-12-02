@@ -1,0 +1,56 @@
+import { getDb } from '@/lib/db';
+import { latestPublication } from '@/lib/publish';
+import { GAP_LABELS } from '@/lib/gaps';
+import PublishButton from './PublishButton';
+
+export const dynamic = 'force-dynamic';
+const SRC = 'Synthetic + live demo', PARTNER_SRC = 'Public info';
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const jmd = (n: number) => n >= 1e6 ? `J$${(n / 1e6).toFixed(1)}M` : `J$${Math.round(n / 1e3)}k`;
+const cell: React.CSSProperties = { padding: '6px 8px', borderBottom: '1px solid #ddd', textAlign: 'left', verticalAlign: 'top' };
+const chip: React.CSSProperties = { display: 'inline-block', background: '#eef', borderRadius: 8, padding: '1px 6px', margin: 2, fontSize: 12 };
+const muted: React.CSSProperties = { color: '#777' };
+const few = (k: number) => <span style={muted}>{`fewer than ${k}`}</span>;
+
+export default function MapPage() {
+  const pub = latestPublication(getDb());
+  if (!pub) return <main style={{ padding: 24 }}><h1>Deployment map</h1><p>Nothing published yet.</p><PublishButton /></main>;
+  const w = pub.weights;
+  return (
+    <main style={{ padding: 24, fontFamily: 'system-ui, sans-serif' }}>
+      <h1>Deployment map</h1>
+      <p>
+        Last published {new Date(pub.publishedAt).toLocaleString()} <PublishButton />{' '}
+        <span style={{ ...chip, background: '#ffe9a8' }}>Synthetic + live demo</span>
+      </p>
+      <p style={muted}>In production this publishes weekly, so no single message can be spotted.</p>
+      <p title={SRC}>Total needs: {pub.islandTotal ?? `Not shown: fewer than ${pub.k}`}</p>
+      <section style={{ border: '1px solid #ccc', padding: 8, margin: '12px 0' }}>
+        <b>DBJ policy, not set by AI</b>
+        <div>Money needed {w.needValue} · Recovery not reaching {w.recoveryReach} · Few partner branches {w.partnerCoverage}</div>
+      </section>
+      {/* MAP GOES HERE: Task 8 renders the parish map (from pub.parishes) above the table. */}
+      <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+        <thead><tr>{['Parish', 'Needs', 'Money asked', 'Priority score', 'Recovery not reaching',
+          'Need per partner branch (proxy)', 'Partner branches', 'Top blockers', 'Sectors'].map(h => <th key={h} style={cell}>{h}</th>)}</tr></thead>
+        <tbody>{pub.parishes.map(r => !r.shown ? (
+          <tr key={r.parish} style={muted}><td style={cell}>{r.parish}</td>
+            <td style={cell} colSpan={8}>{`Not shown: fewer than ${pub.k}, or held back so a smaller count can't be worked out`}</td></tr>
+        ) : (
+          <tr key={r.parish}>
+            <td style={cell}><b>{r.parish}</b></td>
+            <td style={cell} title={SRC}>{r.n}</td>
+            <td style={cell} title={SRC}>{jmd(r.valueJmd)}</td>
+            <td style={cell} title={SRC}>{r.score}</td>
+            <td style={cell} title={SRC}>{r.recoveryReachGap == null ? few(pub.k) : <>{pct(r.recoveryReachGap)} <span style={muted}>of {r.affected}</span></>}</td>
+            <td style={cell} title={`${SRC}; branches from ${PARTNER_SRC}`}>{r.needPerBranchJmd == null ? <span style={muted}>no partner branch</span> : jmd(r.needPerBranchJmd)}</td>
+            <td style={cell} title={PARTNER_SRC}>{r.branches}</td>
+            <td style={cell}>{r.topBlockers.map(g => <span key={g} style={chip} title={SRC}>{GAP_LABELS[g]} {r.gapShares[g] == null ? few(pub.k) : pct(r.gapShares[g]!)}</span>)}</td>
+            <td style={cell}>{r.sectors.map(s => <span key={s.sector} style={chip} title={SRC}>{s.sector}: {s.n}</span>)}
+              {r.otherSectorsN > 0 && <span style={chip} title={SRC}>Other sectors combined: {r.otherSectorsN}</span>}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </main>
+  );
+}
