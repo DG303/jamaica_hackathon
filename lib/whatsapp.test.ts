@@ -2,8 +2,8 @@ import { test, expect, vi, beforeEach } from 'vitest';
 import { createHmac } from 'node:crypto';
 vi.mock('./intake', () => ({ handleMessage: vi.fn() }));
 import { handleMessage } from './intake';
-import { validMetaSignature, extractTextMessages, sendWhatsAppText } from './whatsapp';
-import { GET, POST, _pending, _seen } from '../app/api/whatsapp/route';
+import { validMetaSignature, extractTextMessages, sendWhatsAppText, _pending, _seen } from './whatsapp';
+import { GET, POST } from '../app/api/whatsapp/route';
 
 const SECRET = 'shh';
 const sign = (b: string, s = SECRET) => 'sha256=' + createHmac('sha256', s).update(b).digest('hex');
@@ -31,7 +31,7 @@ test('signature validation', () => {
 
 test('extractTextMessages', () => {
   expect(extractTextMessages(payload([text('m1'), { from: '1', id: 'm2', type: 'audio' }]))).toEqual([
-    { from: '18765550100', text: 'hi', id: 'm1' }, { from: '1', text: null, id: 'm2' }]);
+    { from: '18765550100', text: 'hi', id: 'm1', type: 'text' }, { from: '1', text: null, id: 'm2', type: 'audio' }]);
   expect(extractTextMessages({ entry: [{ changes: [{ value: { statuses: [{}] } }] }] })).toEqual([]);
   expect(extractTextMessages(null)).toEqual([]);
 });
@@ -56,6 +56,7 @@ test('POST bad signature -> 403, no handleMessage', async () => {
   expect((await POST(post(b, sign(b, 'wrong')))).status).toBe(403);
   expect((await POST(post(b, null))).status).toBe(403);
   expect(handleMessage).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 test('POST valid: replies, dedupes, voice note', async () => {
@@ -68,4 +69,29 @@ test('POST valid: replies, dedupes, voice note', async () => {
   expect(sent).toEqual(expect.arrayContaining(['ok', "Voice notes aren't supported yet — please type your message."]));
   await POST(post(b, sign(b))); await Promise.all(_pending);
   expect(handleMessage).toHaveBeenCalledTimes(1);
+});
+
+test('missing app secret -> 403', async () => {
+  delete process.env.WHATSAPP_APP_SECRET;
+  const b = JSON.stringify(payload([text('a')]));
+  expect((await POST(post(b, sign(b)))).status).toBe(403);
+  expect(handleMessage).not.toHaveBeenCalled();
+});
+
+test('non-audio non-text types are ignored silently', async () => {
+  const b = JSON.stringify(payload([{ from: '1', id: 'r', type: 'reaction' }, { from: '1', id: 's', type: 'sticker' }]));
+  await POST(post(b, sign(b))); await Promise.all(_pending);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(handleMessage).not.toHaveBeenCalled();
+});
+
+test('non-2xx Graph response logs only the status', async () => {
+  vi.mocked(fetch).mockResolvedValue(new Response('{"error":"secret detail 18765550100"}', { status: 401 }));
+  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await sendWhatsAppText('18765550100', 'private text');
+  const logged = JSON.stringify(spy.mock.calls);
+  expect(spy).toHaveBeenCalledTimes(1);
+  expect(logged).toContain('401');
+  expect(logged).not.toMatch(/18765550100|private text|secret detail|tok/);
+  spy.mockRestore();
 });
