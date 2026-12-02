@@ -73,3 +73,12 @@ test('session capped at 20 user turns', async () => {
   expect(await handleMessage('cap', 'x')).toEqual({ reply: APOLOGY, record: null });
   expect(_sessions.has('cap')).toBe(false); err.mockRestore();
 });
+test('STOP deletes the session without calling Claude, also for a brand-new session', async () => {
+  queue({ reply: 'Which parish?', need_record: null });
+  await handleMessage('s6', 'hi'); expect(_sessions.has('s6')).toBe(true);
+  vi.mocked(claudeTurn).mockClear();
+  expect(await handleMessage('s6', ' Stop ')).toEqual({ reply: 'Stopped. Nothing was saved.', record: null });
+  expect(_sessions.has('s6')).toBe(false);
+  expect(await handleMessage('s7', 'STOP')).toEqual({ reply: 'Stopped. Nothing was saved.', record: null });
+  expect(_sessions.has('s7')).toBe(false); expect(claudeTurn).not.toHaveBeenCalled(); expect(allNeeds(getDb())).toHaveLength(0);
+});

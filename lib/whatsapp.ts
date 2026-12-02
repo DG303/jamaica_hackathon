@@ -20,6 +20,7 @@ export function extractTextMessages(payload: unknown): { from: string; text: str
 
 export async function sendWhatsAppText(to: string, body: string): Promise<void> {
   const { WHATSAPP_GRAPH_VERSION: v, WHATSAPP_PHONE_NUMBER_ID: id, WHATSAPP_TOKEN: tok } = process.env;
+  if (!v) { console.error('whatsapp_not_configured'); return; }
   const res = await fetch(`https://graph.facebook.com/${v}/${id}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' },

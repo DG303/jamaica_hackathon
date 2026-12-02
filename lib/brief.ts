@@ -1,3 +1,4 @@
+import { jmd, pct } from './format';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
@@ -32,6 +33,7 @@ export function validateBrief(b: Brief, metrics: Record<string, number | string>
   for (const p of b.paragraphs) {
     if (!p.metric_ids.length) bad.push('paragraph without metric ids');
     for (const id of p.metric_ids) if (!(id in metrics)) bad.push(`unknown metric id: ${id}`);
+    if (p.metric_ids.some(id => /needPerBranchJmd$/.test(id)) && !/proxy/i.test(p.text)) bad.push('need per branch must be called a proxy');
     if (/under[\s_‐-―-]*(us(e|ed|es|ing)|utili[sz])/i.test(p.text)) bad.push('says under-used');
   }
   return bad;
@@ -40,8 +42,8 @@ export function validateBrief(b: Brief, metrics: Record<string, number | string>
 // Display only, same rounding as the table: shares as whole %, J$ as J$X.XM / J$Xk, the rest as integers.
 export function fmt(id: string, v: number | string): string {
   if (typeof v !== 'number') return String(v);
-  if (/gapShares\.|recoveryReachGap$/.test(id)) return `${Math.round(v * 100)}%`;
-  if (/Jmd$/.test(id)) return v >= 1e6 ? `J$${(v / 1e6).toFixed(1)}M` : `J$${Math.round(v / 1e3)}k`;
+  if (/gapShares\.|recoveryReachGap$/.test(id)) return pct(v);
+  if (/Jmd$/.test(id)) return jmd(v);
   return String(Math.round(v));
 }
 

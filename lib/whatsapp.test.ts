@@ -95,3 +95,11 @@ test('non-2xx Graph response logs only the status', async () => {
   expect(logged).not.toMatch(/18765550100|private text|secret detail|tok/);
   spy.mockRestore();
 });
+
+test('missing WHATSAPP_GRAPH_VERSION is a config error: static log, no fetch', async () => {
+  delete process.env.WHATSAPP_GRAPH_VERSION;
+  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await sendWhatsAppText('18765550100', 'private text');
+  expect(fetch).not.toHaveBeenCalled(); expect(spy.mock.calls).toEqual([['whatsapp_not_configured']]);
+  spy.mockRestore();
+});

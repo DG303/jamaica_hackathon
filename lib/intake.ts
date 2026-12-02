@@ -27,6 +27,7 @@ function fail(k: string) {
 }
 
 async function inner(sessionKey: string, text: string): Promise<{ reply: string; record: NeedRecord | null }> {
+  if (/^\s*stop\s*$/i.test(text)) { _sessions.delete(sessionKey); return { reply: 'Stopped. Nothing was saved.', record: null }; }
   const now = Date.now();
   for (const [k, s] of _sessions) if (now - s.lastSeen > IDLE_MS) _sessions.delete(k);
   const isNew = !_sessions.has(sessionKey);

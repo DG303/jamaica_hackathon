@@ -22,10 +22,15 @@ const b = (text: string, ids = ['island.total']) => ({ paragraphs: [{ text, metr
 test('validateBrief', () => {
   expect(validateBrief(b('fine'), m)).toEqual([]);
   expect(validateBrief(b('it is under-used'), m)).toHaveLength(1);
-  for (const t of ['under-utilisation', 'underutilization', 'under‑used', 'under–used', 'UNDER USED', 'under_used', 'Underutilized'])
+  for (const t of ['under-utilisation', 'underutilization', 'under‑used', 'under–used', 'UNDER USED', 'under_used', 'Underutilized', 'underused', 'under used'])
     expect(validateBrief(b(t), m), t).toHaveLength(1);
   expect(validateBrief(b('x', ['nope']), m)).toHaveLength(1);
   expect(validateBrief(b('x', []), m)).toHaveLength(1);
+});
+test('validateBrief: need-per-branch must be called a proxy', () => {
+  const id = 'St. Elizabeth.needPerBranchJmd';
+  expect(validateBrief(b('Need per branch is high', [id]), m)).toHaveLength(1);
+  expect(validateBrief(b('Need per branch (a Proxy) is high', [id]), m)).toEqual([]);
 });
 test('generateBrief returns error after two invalid briefs, ok on a clean one', async () => {
   parse.mockResolvedValue({ stop_reason: 'end_turn', parsed_output: b('under-used') });
@@ -37,7 +42,7 @@ test('generateBrief returns error after two invalid briefs, ok on a clean one', 
 test('retry is told the problems; chips are formatted and deduped', async () => {
   const ids = ['St. Elizabeth.gapShares.collateral', 'St. Elizabeth.gapShares.collateral', 'St. Elizabeth.needPerBranchJmd'];
   parse.mockReset().mockResolvedValueOnce({ stop_reason: 'end_turn', parsed_output: b('under used') })
-    .mockResolvedValueOnce({ stop_reason: 'end_turn', parsed_output: b('ok', ids) });
+    .mockResolvedValueOnce({ stop_reason: 'end_turn', parsed_output: b('ok, a proxy', ids) });
   const r = await generateBrief(pub);
   expect(parse.mock.calls[1][0].messages[1].content).toContain('says under-used');
   expect(r).toEqual({ paragraphs: [{ text: 'ok', metrics: [
