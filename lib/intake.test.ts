@@ -32,11 +32,44 @@ test('one failed turn is retried', async () => {
 });
 test('two failed turns → apology, nothing saved, session gone', async () => {
   queue(null, null);
+  const err = vi.spyOn(console, 'error').mockImplementation(() => {});
   expect(await handleMessage('s3', 'hi')).toEqual({ reply: APOLOGY, record: null });
+  expect(claudeTurn).toHaveBeenCalledTimes(2);
+  expect(err.mock.calls).toEqual([['intake_failed']]); err.mockRestore();
   expect(_sessions.has('s3')).toBe(false); expect(allNeeds(getDb())).toHaveLength(0);
 });
 test('session idle >30 min is dropped, no partial record', async () => {
   vi.useFakeTimers(); queue({ reply: 'Which parish?', need_record: null }); await handleMessage('s4', 'hi');
   vi.advanceTimersByTime(31 * 60_000); queue({ reply: 'Hello', need_record: null }); await handleMessage('other', 'x');
   expect(_sessions.has('s4')).toBe(false); expect(allNeeds(getDb())).toHaveLength(0);
+});
+test('concurrent messages on one key are serialized: one insert, one consent', async () => {
+  queue({ reply: 'A', need_record: marcia }, { reply: 'B', need_record: marcia });
+  const [a, b] = await Promise.all([handleMessage('c1', 'one'), handleMessage('c1', 'two')]);
+  expect(allNeeds(getDb())).toHaveLength(2); // sequential: second starts a fresh session after first saved
+  expect(a.reply).toContain(CONSENT_MESSAGE); expect(b.reply).toContain(CONSENT_MESSAGE);
+  const calls = vi.mocked(claudeTurn).mock.calls.map(c => c[0].map(m => m.content));
+  expect(calls).toEqual([['one'], ['two']]);
+});
+test('concurrent non-final turns keep history order, consent once', async () => {
+  queue({ reply: 'A', need_record: null }, { reply: 'B', need_record: null });
+  const [a, b] = await Promise.all([handleMessage('c2', 'one'), handleMessage('c2', 'two')]);
+  expect(a.reply).toContain(CONSENT_MESSAGE); expect(b.reply).toBe('B');
+  expect(_sessions.get('c2')!.history.map(m => m.content)).toEqual(['one', 'A', 'two', 'B']);
+});
+test('insert failure -> apology, session gone', async () => {
+  const db = getDb() as any; db.$client.exec('ALTER TABLE needs RENAME TO needs_x');
+  const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    queue({ reply: 'Thanks', need_record: marcia });
+    expect(await handleMessage('i1', 'hi')).toEqual({ reply: APOLOGY, record: null });
+    expect(_sessions.has('i1')).toBe(false); expect(err.mock.calls).toEqual([['intake_failed']]);
+  } finally { err.mockRestore(); db.$client.exec('ALTER TABLE needs_x RENAME TO needs'); }
+});
+test('session capped at 20 user turns', async () => {
+  vi.mocked(claudeTurn).mockResolvedValue({ reply: 'q', need_record: null });
+  const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+  for (let i = 0; i < 20; i++) await handleMessage('cap', 'x');
+  expect(await handleMessage('cap', 'x')).toEqual({ reply: APOLOGY, record: null });
+  expect(_sessions.has('cap')).toBe(false); err.mockRestore();
 });
