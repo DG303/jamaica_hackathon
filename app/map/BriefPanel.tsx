@@ -1,8 +1,8 @@
 'use client';
 import { useState } from 'react';
 
-type Brief = { paragraphs: { text: string; metrics: { id: string; value: string }[] }[] };
-const chip: React.CSSProperties = { display: 'inline-block', background: '#eef', borderRadius: 8, padding: '1px 6px', margin: 2, fontSize: 12 };
+type Brief = { paragraphs: { text: string; metrics: { id: string; label: string; value: string }[] }[] };
+const chip: React.CSSProperties = { display: 'inline-block', background: '#eef', borderRadius: 8, padding: '2px 8px', margin: '2px 6px 2px 0', fontSize: 12 };
 
 export default function BriefPanel() {
   const [brief, setBrief] = useState<Brief | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
@@ -21,8 +21,8 @@ export default function BriefPanel() {
       {brief && <>
         <h2 style={{ fontSize: 16 }}>Deployment brief <span className="tag tag-demo">Claude-written; advisory</span></h2>
         {brief.paragraphs.map((p, i) => (
-          <div key={i}><p>{p.text}</p>
-            <div>{p.metrics.map(m => <span key={m.id} style={chip}>{m.id} → {m.value}</span>)}</div></div>
+          <div key={i} style={{ marginBottom: 10 }}><p style={i === 0 ? { fontWeight: 600, fontSize: 17 } : undefined}>{p.text}</p>
+            <div>{p.metrics.map(m => <span key={m.id} style={chip} title={`Source metric: ${m.id}`}>{m.label}: <b>{m.value}</b></span>)}</div></div>
         ))}
       </>}
     </section>

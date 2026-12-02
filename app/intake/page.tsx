@@ -16,8 +16,7 @@ export default function Intake() {
   const [done, setDone] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  // Braces matter: newer browsers return a Promise from scrollIntoView, and React treats a returned value as a cleanup.
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs, busy]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs, busy]); // braces: scrollIntoView may return a Promise, which React would call as cleanup
 
   async function send(e: React.FormEvent) {
     e.preventDefault();

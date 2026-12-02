@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 const parse = vi.fn();
 vi.mock('@anthropic-ai/sdk', () => ({ default: class { messages = { parse }; } }));
-import { flatMetrics, validateBrief, generateBrief } from './brief';
+import { flatMetrics, validateBrief, generateBrief, label } from './brief';
 import type { Publication } from './publish';
 
 const pub = { publishedAt: 1, k: 5, weights: { needValue: 1, recoveryReach: 1, partnerCoverage: 1 }, islandTotal: 12,
@@ -37,7 +37,7 @@ test('generateBrief returns error after two invalid briefs, ok on a clean one', 
   expect(await generateBrief(pub)).toEqual({ error: expect.any(String) });
   expect(parse).toHaveBeenCalledTimes(2);
   parse.mockReset().mockResolvedValue({ stop_reason: 'end_turn', parsed_output: b('ok') });
-  expect(await generateBrief(pub)).toEqual({ paragraphs: [{ text: 'ok', metrics: [{ id: 'island.total', value: '12' }] }] });
+  expect(await generateBrief(pub)).toEqual({ paragraphs: [{ text: 'ok', metrics: [{ id: 'island.total', label: 'Island: total needs', value: '12' }] }] });
 });
 test('retry is told the problems; chips are formatted and deduped', async () => {
   const ids = ['St. Elizabeth.gapShares.collateral', 'St. Elizabeth.gapShares.collateral', 'St. Elizabeth.needPerBranchJmd'];
@@ -46,5 +46,33 @@ test('retry is told the problems; chips are formatted and deduped', async () => 
   const r = await generateBrief(pub);
   expect(parse.mock.calls[1][0].messages[1].content).toContain('says under-used');
   expect(r).toEqual({ paragraphs: [{ text: 'ok, a proxy', metrics: [
-    { id: 'St. Elizabeth.gapShares.collateral', value: '50%' }, { id: 'St. Elizabeth.needPerBranchJmd', value: 'J$2.5M' }] }] });
+    { id: 'St. Elizabeth.gapShares.collateral', label: 'St. Elizabeth · No collateral', value: '50%' },
+    { id: 'St. Elizabeth.needPerBranchJmd', label: 'St. Elizabeth · Need per partner branch (proxy)', value: 'J$2.5M' }] }] });
+});
+
+test('chip labels are plain language, never raw metric ids', () => {
+  expect(label('Hanover.gapShares.readiness')).toBe('Hanover · Missing paperwork');
+  expect(label('St. Ann.recoveryReachGap')).toBe('St. Ann · Of those hit by Melissa, not yet funded');
+  expect(label('St. Ann.gapShares.recoveryReach')).toBe('St. Ann · Hit by Melissa, not yet funded');
+  expect(label('St. Ann.score')).toBe('St. Ann · Priority score');
+  expect(label('weights.needValue')).toBe('DBJ weight · Money needed');
+  for (const id of Object.keys(m)) expect(label(id)).not.toMatch(/gapShares|Jmd|\.score|weights\./);
+});
+test('paragraphs over 60 words are rejected', () => {
+  const long = Array(61).fill('word').join(' ');
+  expect(validateBrief({ paragraphs: [{ text: long, metric_ids: ['island.total'] }] }, m)).toContain('paragraph over 60 words');
+  expect(validateBrief({ paragraphs: [{ text: 'short', metric_ids: ['island.total'] }] }, m)).toEqual([]);
+});
+test('every metric in a parish has a distinct label', () => {
+  const ids = ['n', 'valueJmd', 'score', 'branches', 'affected', 'recoveryReachGap', 'needPerBranchJmd',
+    'gapShares.recoveryReach', 'gapShares.awareness', 'gapShares.readiness', 'gapShares.collateral'].map(f => `Hanover.${f}`);
+  expect(new Set(ids.map(label)).size).toBe(ids.length);
+  expect(label('Hanover.recoveryReachGap')).toBe('Hanover · Of those hit by Melissa, not yet funded');
+});
+
+test('damage share has a plain label and shows as a percentage', async () => {
+  const { label, fmt } = await import('./brief');
+  expect(label('Westmoreland.damageShare')).toBe('Westmoreland · Shops destroyed (ECLAC)');
+  expect(label('weights.damage')).toBe('DBJ weight · Shops destroyed (ECLAC)');
+  expect(fmt('Westmoreland.damageShare', 0.352)).toBe('35%');
 });
