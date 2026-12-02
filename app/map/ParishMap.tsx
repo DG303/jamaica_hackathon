@@ -1,12 +1,16 @@
 'use client';
 import { useState } from 'react';
 import { MapContainer, GeoJSON, TileLayer } from 'react-leaflet';
+import type L from 'leaflet';
 import type { PathOptions } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { PARISHES } from '@/lib/schema';
 import { GAP_LABELS, GAP_LEVERS, type ParishRow, type ShownRow } from '@/lib/gaps';
 
-const RAMP = ['#e5f5e0', '#a1d99b', '#74c476', '#31a354', '#006d2c']; // 5-step sequential green, light to dark
+const RAMP = ['#d4eecb', '#a1d99b', '#74c476', '#31a354', '#006d2c']; // 5-step sequential green, light to dark
 const GREY = '#c9c9c9';
+const EDGES = ['0–19', '20–39', '40–59', '60–79', '80–100'];
+const hatch = 'repeating-linear-gradient(45deg, #c9c9c9 0 4px, #fff 4px 6px)'; // not-published swatch: hatched, never a ramp step
 const bin = (score: number) => Math.min(4, Math.max(0, Math.floor(score / 20)));
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 // TODO(controller): types widen at merge (gapShares: number | null, affected/recoveryReachGap may be null)
@@ -28,19 +32,27 @@ export default function ParishMap({ parishes, geojson }: { parishes: ParishRow[]
           <GeoJSON key={`${sel}|${parishes.map(p => p.shown ? p.score : 'x').join()}`} data={geojson}
             style={(f): PathOptions => { const n = f!.properties.parish as string;
               return { fillColor: fill(n), fillOpacity: 0.85, color: n === sel ? '#000' : '#fff', weight: n === sel ? 3 : 1 }; }}
-            onEachFeature={(f, layer) => layer.on('click', () => setSel(f.properties.parish))} />
+            onEachFeature={(f, layer) => { layer.on('click', () => setSel(f.properties.parish));
+              if (f.properties.parish === sel) (layer as L.Path).bringToFront(); }} />
         </MapContainer>
         <div style={{ marginTop: 8, fontSize: 13 }}>
           <b>Deployment priority score (proxy: need vs. partner reach)</b>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
-            lower {RAMP.map(c => <span key={c} style={{ background: c, width: 28, height: 14, display: 'inline-block' }} />)} higher
-            <span style={{ background: GREY, width: 28, height: 14, display: 'inline-block', marginLeft: 12 }} /> not published
+            {RAMP.map((c, i) => <span key={c} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, marginRight: 6 }}>
+              <span aria-hidden style={{ background: c, width: 22, height: 14, display: 'inline-block', border: '1px solid #888' }} />{EDGES[i]}</span>)}
+            <span aria-hidden style={{ background: hatch, width: 22, height: 14, display: 'inline-block', border: '1px dashed #666', marginLeft: 8 }} /> not published
           </div>
         </div>
       </div>
       <aside style={{ flex: '1 1 260px', fontSize: 14 }}>
+        <select aria-label="Select parish" value={sel ?? ''} onChange={e => setSel(e.target.value || null)}>
+          <option value="">Select a parish</option>
+          {PARISHES.map(p => <option key={p} value={p}>{p}</option>)}
+        </select>
+        <div aria-live="polite">
         {!sel ? <p>Click a parish.</p> : <h3>{sel}</h3>}
         {sel && (row?.shown ? <Panel r={row} /> : <p>Not enough records to publish this parish.</p>)}
+        </div>
       </aside>
     </div>
   );
@@ -62,7 +74,7 @@ function Panel({ r }: { r: ShownRow }) {
         {r.sectors.map(s => <li key={s.sector} title={SRC}>{s.sector}: {s.n}</li>)}
         {r.otherSectorsN > 0 && <li title={SRC}>Other sectors combined: {r.otherSectorsN}</li>}
       </ul>
-      <p title="Public info">Need per branch (proxy): {r.needPerBranchJmd === null ? 'no partner branch' : `JMD ${Math.round(r.needPerBranchJmd).toLocaleString()}`} · {r.branches} branches</p>
+      <p>Need per branch (proxy): <span title={SRC}>{r.needPerBranchJmd === null ? 'no partner branch' : `JMD ${Math.round(r.needPerBranchJmd).toLocaleString()}`}</span> · <span title="Public info">{r.branches} branches</span></p>
     </div>
   );
 }
