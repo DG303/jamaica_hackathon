@@ -23,6 +23,7 @@ export function flatMetrics(pub: Publication): Record<string, number | string> {
     const put = (k: string, v: number | null) => { if (v != null) m[`${r.parish}.${k}`] = v; };
     put('n', r.n); put('valueJmd', r.valueJmd); put('score', r.score); put('branches', r.branches);
     put('affected', r.affected); put('recoveryReachGap', r.recoveryReachGap); put('needPerBranchJmd', r.needPerBranchJmd);
+    put('damageShare', r.damageShare);
     for (const [g, v] of Object.entries(r.gapShares)) put(`gapShares.${g}`, v);
   }
   return m;

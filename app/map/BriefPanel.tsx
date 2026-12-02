@@ -16,10 +16,10 @@ export default function BriefPanel() {
   }
   return (
     <section style={{ border: '1px solid #ccc', padding: 8, margin: '12px 0' }}>
-      <button disabled={busy} style={{ padding: '6px 14px', cursor: 'pointer' }} onClick={write}>{busy ? 'Writing…' : 'Write deployment brief'}</button>
+      <button disabled={busy} className="btn btn-primary" onClick={write}>{busy ? 'Writing…' : 'Write deployment brief'}</button>
       {err && <p role="alert" style={{ color: '#a00' }}>{err}</p>}
       {brief && <>
-        <h2 style={{ fontSize: 16 }}>Deployment brief <span style={{ ...chip, background: '#ffe9a8' }}>Claude-written; advisory</span></h2>
+        <h2 style={{ fontSize: 16 }}>Deployment brief <span className="tag tag-demo">Claude-written; advisory</span></h2>
         {brief.paragraphs.map((p, i) => (
           <div key={i}><p>{p.text}</p>
             <div>{p.metrics.map(m => <span key={m.id} style={chip}>{m.id} → {m.value}</span>)}</div></div>

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { synthetic } from './synthetic';
-import { NeedRecordSchema, PARISHES, SECTORS } from './schema';
+import { NeedRecordSchema, PARISHES, SECTORS, RECOVERY_STATUS } from './schema';
 import { deriveMap } from './gaps';
 import config from '../data/config.json';
 
@@ -24,6 +24,20 @@ describe('synthetic', () => {
       const top2 = [...SECTORS].sort((a, b) => n(b) - n(a)).slice(0, 2);
       for (const s of new Set([...top2, 'Food & bakery'])) expect(n(s)).toBeGreaterThanOrEqual(5);
     }
+  });
+  it('follows ECLAC damage: more reports where J$ damage is higher, more hits where more shops were destroyed', () => {
+    const recs = synthetic(1, 4000, hit);
+    const n = (p: string) => recs.filter(r => r.parish === p).length;
+    const hitRate = (p: string) => recs.filter(r => r.parish === p && r.hurricane_impact).length / n(p);
+    expect(n('Westmoreland')).toBeGreaterThan(n('St. James'));
+    expect(n('St. James')).toBeGreaterThan(n('Kingston'));
+    expect(hitRate('Trelawny')).toBeGreaterThan(hitRate('St. James'));
+    expect(hitRate('St. James')).toBeGreaterThan(hitRate('Kingston'));
+  });
+  it('floor: every hit parish has >= 5 hit records in each recovery status', () => {
+    const recs = synthetic(1, 50, hit);
+    for (const p of hit) for (const st of RECOVERY_STATUS)
+      expect(recs.filter(r => r.parish === p && r.recovery_status === st).length).toBeGreaterThanOrEqual(5);
   });
   it('throws on unknown parish', () => expect(() => synthetic(1, 10, ['Atlantis'])).toThrow());
 });

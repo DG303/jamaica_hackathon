@@ -1,6 +1,6 @@
 export default function Home() {
   return (
-    <main style={{ padding: 24, fontFamily: 'system-ui, sans-serif' }}>
+    <main style={{ padding: 24 }}>
       <h1>DBJ Deployment Map — prototype</h1>
       <ul>
         <li><a href="/intake">Business owner: WhatsApp-style intake</a></li>

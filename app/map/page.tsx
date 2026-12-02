@@ -1,19 +1,15 @@
-import { jmd, pct } from '@/lib/format';
 import { readFileSync } from 'node:fs';
 import { getDb } from '@/lib/db';
 import { latestPublication } from '@/lib/publish';
-import { GAP_LABELS } from '@/lib/gaps';
 import PublishButton from './PublishButton';
 import ParishMap from './MapLoader';
 import BriefPanel from './BriefPanel';
+import ParishTable from './ParishTable';
+import Counter from './Counter';
 
 export const dynamic = 'force-dynamic';
-const SRC = 'Synthetic + live demo', PARTNER_SRC = 'Public info';
+const SRC = 'Synthetic + live demo';
 const ECLAC_SRC = 'ECLAC/IDB/World Bank/PAHO damage assessment 2026, Table X-4 (public data)';
-const cell: React.CSSProperties = { padding: '6px 8px', borderBottom: '1px solid #ddd', textAlign: 'left', verticalAlign: 'top' };
-const chip: React.CSSProperties = { display: 'inline-block', background: '#eef', borderRadius: 8, padding: '1px 6px', margin: 2, fontSize: 12 };
-const muted: React.CSSProperties = { color: '#777' };
-const few = (k: number) => <span style={muted}>{`fewer than ${k}`}</span>;
 
 export default function MapPage() {
   const pub = latestPublication(getDb());
@@ -22,43 +18,44 @@ export default function MapPage() {
   const geojson = JSON.parse(readFileSync('data/regions.geojson', 'utf8'));
   // Public aggregate context (no personal data), so it shows even for parishes whose need counts are hidden.
   const eclac: Record<string, [number, number]> = JSON.parse(readFileSync('data/eclac-commerce-damage.json', 'utf8')).parishes;
-  const dmg = (p: string) => eclac[p] ? <td style={cell} title={ECLAC_SRC}>J${(eclac[p][0] / 1e6).toFixed(1)}bn <span style={muted}>· {eclac[p][1]}% of shops</span></td> : <td style={cell} />;
+  // Weights shown as their share of the total, so they read as percentages whatever the config adds up to.
+  const parts = [{ label: 'Money needed', w: w.needValue }, { label: 'Recovery not reaching', w: w.recoveryReach },
+    { label: 'Few partner branches', w: w.partnerCoverage }, ...(w.damage != null ? [{ label: 'Shops destroyed (ECLAC)', w: w.damage, title: ECLAC_SRC }] : [])];
+  const wSum = parts.reduce((t, x) => t + x.w, 0) || 1;
+  const weights = parts.map(x => ({ ...x, pct: Math.round(100 * x.w / wSum) }));
   return (
-    <main style={{ padding: 24, fontFamily: 'system-ui, sans-serif' }}>
-      <h1>Deployment map</h1>
-      <p>
-        Last published {new Date(pub.publishedAt).toLocaleString()} <PublishButton />{' '}
-        <span style={{ ...chip, background: '#ffe9a8' }}>Synthetic + live demo</span>
-      </p>
-      <p style={muted}>In production this publishes weekly, so no single message can be spotted.</p>
-      <p title={SRC}>Total needs: {pub.islandTotal ?? `Not shown: fewer than ${pub.k}`}</p>
-      <section title="DBJ policy (config), not set by AI" style={{ border: '1px solid #ccc', padding: 8, margin: '12px 0' }}>
-        <b>DBJ policy, not set by AI</b>
-        <div>Money needed {w.needValue} · Recovery not reaching {w.recoveryReach} · Few partner branches {w.partnerCoverage}</div>
-      </section>
+    <main className="page">
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">Development Bank of Jamaica · Hurricane Melissa recovery</p>
+          <h1 className="page-title">Deployment map</h1>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 'var(--space-2)' }}>
+          <div className="header-meta">
+            <span className="tag tag-demo">Synthetic + live demo</span>
+            <span>Last published {new Date(pub.publishedAt).toLocaleString()}</span>
+            <PublishButton />
+          </div>
+          <p className="note">In production this publishes weekly, so no single message can be spotted.</p>
+        </div>
+      </header>
+      <div className="summary">
+        {pub.islandTotal != null
+          ? <section className="counter-group counter-group-total" title={SRC}>
+              <p className="card-label">Island total</p>
+              <div className="counters"><Counter value={pub.islandTotal} label="Total needs" /></div>
+            </section>
+          : <section className="card" title={SRC}><p className="card-label">Total needs</p><p>Not shown: fewer than {pub.k}</p></section>}
+        <section className="counter-group counter-group-policy" title="DBJ policy (config), not set by AI">
+          <p className="card-label">DBJ policy, not set by AI</p>
+          <div className="counters counters-4">
+            {weights.map(x => <Counter key={x.label} value={x.pct} suffix="%" label={x.label} title={x.title} />)}
+          </div>
+        </section>
+      </div>
       <ParishMap parishes={pub.parishes} geojson={geojson} />
-      <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <thead><tr>{['Parish', 'Commerce damage (ECLAC, public)', 'Needs', 'Money asked', 'Priority score', 'Recovery not reaching',
-          'Need per partner branch (proxy)', 'Partner branches', 'Top blockers', 'Sectors'].map(h => <th key={h} style={cell}>{h}</th>)}</tr></thead>
-        <tbody>{pub.parishes.map(r => !r.shown ? (
-          <tr key={r.parish}><td style={{ ...cell, ...muted }}>{r.parish}</td>{dmg(r.parish)}
-            <td style={{ ...cell, ...muted }} colSpan={8}>{`Not shown: fewer than ${pub.k}, or held back so a smaller count can't be worked out`}</td></tr>
-        ) : (
-          <tr key={r.parish}>
-            <td style={cell}><b>{r.parish}</b></td>
-            {dmg(r.parish)}
-            <td style={cell} title={SRC}>{r.n}</td>
-            <td style={cell} title={SRC}>{jmd(r.valueJmd)}</td>
-            <td style={cell} title={SRC}>{r.score}</td>
-            <td style={cell} title={SRC}>{r.recoveryReachGap == null ? few(pub.k) : <>{pct(r.recoveryReachGap)} <span style={muted}>of {r.affected}</span></>}</td>
-            <td style={cell} title={`${SRC}; branches from ${PARTNER_SRC}`}>{r.needPerBranchJmd == null ? <span style={muted}>no partner branch</span> : jmd(r.needPerBranchJmd)}</td>
-            <td style={cell} title={PARTNER_SRC}>{r.branches}</td>
-            <td style={cell}>{r.topBlockers.map(g => <span key={g} style={chip} title={SRC}>{GAP_LABELS[g]} {r.gapShares[g] == null ? few(pub.k) : pct(r.gapShares[g]!)}</span>)}</td>
-            <td style={cell}>{r.sectors.map(s => <span key={s.sector} style={chip} title={SRC}>{s.sector}: {s.n}</span>)}
-              {r.otherSectorsN > 0 && <span style={chip} title={SRC}>Other sectors combined: {r.otherSectorsN}</span>}</td>
-          </tr>
-        ))}</tbody>
-      </table>
+      <h2 className="section-title">All parishes</h2>
+      <ParishTable parishes={pub.parishes} eclac={eclac} k={pub.k} />
       <BriefPanel />
     </main>
   );

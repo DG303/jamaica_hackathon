@@ -12,7 +12,8 @@ export const GAP_LEVERS: Record<GapKey, string> = {
   readiness: 'Technical assistance, bookkeeping support',
   recoveryReach: 'unaware → outreach; aware_not_applied → readiness help; declined → readiness or guarantee; applied_waiting → partner processing capacity',
 };
-export type Weights = { needValue: number; recoveryReach: number; partnerCoverage: number };
+// damage is optional so publications saved before it existed still load (treated as 0).
+export type Weights = { needValue: number; recoveryReach: number; partnerCoverage: number; damage?: number };
 
 export type HiddenRow = { parish: string; branches: number; shown: false };
 export type ShownRow = {
@@ -21,6 +22,7 @@ export type ShownRow = {
   affected: number | null; recoveryReachGap: number | null;
   recoveryBreakdown: { status: string; n: number }[]; otherStatusesN: number;
   gapShares: Record<GapKey, number | null>; topBlockers: GapKey[]; partnerCoverageGap: number; score: number;
+  damageShare: number | null; // public ECLAC share of commercial stock destroyed (0..1); null = no figure
   sectors: { sector: string; n: number }[]; otherSectorsN: number;
 };
 export type ParishRow = HiddenRow | ShownRow;
@@ -64,7 +66,10 @@ function publish<T extends string>(cells: { key: T; n: number }[], k: number) {
   return { shown: nz.filter(c => !hidden.has(c.key)), other: nz.filter(c => hidden.has(c.key)).reduce((t, c) => t + c.n, 0), hiddenKeys: [...hidden] };
 }
 
-export function deriveMap(records: NeedRecord[], branches: Record<string, number>, weights: Weights, k: number): ParishRow[] {
+// damage: public ECLAC share of each parish's commercial stock destroyed (0..1). Public aggregate data, so its maximum
+// is taken over all parishes, not just shown ones.
+export function deriveMap(records: NeedRecord[], branches: Record<string, number>, weights: Weights, k: number,
+  damage: Record<string, number> = {}): ParishRow[] {
   const rows = PARISHES.map(parish => {
     const rs = records.filter(r => r.parish === parish);
     const valueJmd = Math.round(rs.reduce((s, r) => s + BAND_MIDPOINT_JMD[r.need_band], 0) / 1e6) * 1e6; // J$1M: band mixes can't be pinned
@@ -73,7 +78,8 @@ export function deriveMap(records: NeedRecord[], branches: Record<string, number
   const hiddenParishes = suppress(rows.map(r => ({ key: r.parish, n: r.n })), k);
   const vis = rows.filter(r => r.n && !hiddenParishes.has(r.parish)); // maxima over shown rows only: hidden n must not leak
   const maxPerBranch = Math.max(1e-9, ...vis.filter(r => r.branches).map(r => r.n / r.branches));
-  const w = weights, wSum = w.needValue + w.recoveryReach + w.partnerCoverage;
+  const w = weights, wDamage = w.damage ?? 0, wSum = w.needValue + w.recoveryReach + w.partnerCoverage + wDamage;
+  const maxDamage = Math.max(1e-9, ...Object.values(damage));
   const maxValue = Math.max(1, ...vis.map(r => r.valueJmd));
 
   const out = rows.map((r): ParishRow => {
@@ -92,8 +98,10 @@ export function deriveMap(records: NeedRecord[], branches: Record<string, number
       return [g, ok(c, r.n, k) && (g !== 'recoveryReach' || recoveryReachGap !== null) ? c / r.n : null];
     })) as Record<GapKey, number | null>;
     const partnerCoverageGap = r.branches === 0 ? 1 : (r.n / r.branches) / maxPerBranch;
+    const damageShare = damage[r.parish] ?? null;
     const score = !wSum ? 0 : Math.round(100 * (w.needValue * r.valueJmd / maxValue
-      + w.recoveryReach * (recoveryReachGap ?? 0) + w.partnerCoverage * partnerCoverageGap) / wSum);
+      + w.recoveryReach * (recoveryReachGap ?? 0) + w.partnerCoverage * partnerCoverageGap
+      + wDamage * (damageShare ?? 0) / maxDamage) / wSum);
     const sec = publish(SECTORS.map(s => ({ key: s as string, n: r.rs.filter(x => x.sector === s).length })), k);
     return {
       parish: r.parish, branches: r.branches, shown: true, n: r.n, valueJmd: r.valueJmd,
@@ -101,7 +109,7 @@ export function deriveMap(records: NeedRecord[], branches: Record<string, number
       affected: affectedOk ? affected.length : null, recoveryReachGap,
       recoveryBreakdown: rec.shown.map(c => ({ status: c.key, n: c.n })), otherStatusesN: rec.other,
       gapShares, topBlockers: RECORD_GAPS.filter(g => gapShares[g]).sort((a, b) => gapShares[b]! - gapShares[a]!).slice(0, 3),
-      partnerCoverageGap, score,
+      partnerCoverageGap, score, damageShare,
       sectors: sec.shown.map(c => ({ sector: c.key, n: c.n })), otherSectorsN: sec.other,
     };
   });
