@@ -7,3 +7,4 @@ data/app.db*
 next-env.d.ts
 *.tsbuildinfo
 AGENTS.md
+*.swp
