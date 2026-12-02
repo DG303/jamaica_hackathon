@@ -3,6 +3,7 @@ import { claudeTurn } from './claude';
 import { CONSENT_MESSAGE, APOLOGY } from './prompts';
 import { getDb, insertNeed } from './db';
 import type { NeedRecord } from './schema';
+import { closingMessage } from './programmes';
 
 const IDLE_MS = 30 * 60_000;
 // ponytail: in-memory Map, single process; lost on restart by design (nothing persisted).
@@ -27,9 +28,10 @@ export async function handleMessage(sessionKey: string, text: string): Promise<{
     return { reply: APOLOGY, record: null };
   }
   s.history.push({ role: 'assistant', content: turn.reply });
-  const reply = isNew ? `${CONSENT_MESSAGE}\n\n${turn.reply}` : turn.reply;
+  let reply = isNew ? `${CONSENT_MESSAGE}\n\n${turn.reply}` : turn.reply;
   if (turn.need_record) {
     insertNeed(getDb(), turn.need_record);
+    reply = closingMessage(reply, turn.need_record);
     _sessions.delete(sessionKey);
   }
   return { reply, record: turn.need_record };
