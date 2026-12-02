@@ -1,3 +1,4 @@
+import { jmd, pct } from '@/lib/format';
 import { readFileSync } from 'node:fs';
 import { getDb } from '@/lib/db';
 import { latestPublication } from '@/lib/publish';
@@ -8,8 +9,6 @@ import BriefPanel from './BriefPanel';
 
 export const dynamic = 'force-dynamic';
 const SRC = 'Synthetic + live demo', PARTNER_SRC = 'Public info';
-const pct = (x: number) => `${Math.round(x * 100)}%`;
-const jmd = (n: number) => n >= 1e6 ? `J$${(n / 1e6).toFixed(1)}M` : `J$${Math.round(n / 1e3)}k`;
 const cell: React.CSSProperties = { padding: '6px 8px', borderBottom: '1px solid #ddd', textAlign: 'left', verticalAlign: 'top' };
 const chip: React.CSSProperties = { display: 'inline-block', background: '#eef', borderRadius: 8, padding: '1px 6px', margin: 2, fontSize: 12 };
 const muted: React.CSSProperties = { color: '#777' };

@@ -17,6 +17,12 @@
 4. "Mi nuh have nuh collateral. Mi nuh have nutten fi put up."
 5. "Mi never hear bout none a dem programme. Mi never apply nowhere."
 
+If Claude asks...
+- TRN yes/no: "Yes, mi have TRN."
+- Business registration: "Mi bakery register, yes."
+- Owner category: "Mi a woman-owned business."
+- Amount, if asked again: "Bout 1.8 million."
+
 (After line 1 she sees the consent message: no name or number kept, advice only, no money moves.)
 
 ## 3. Narration (2:00)

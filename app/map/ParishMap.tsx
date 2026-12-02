@@ -4,6 +4,7 @@ import { MapContainer, GeoJSON, TileLayer } from 'react-leaflet';
 import type L from 'leaflet';
 import type { PathOptions } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { jmd, pct } from '@/lib/format';
 import { PARISHES } from '@/lib/schema';
 import { GAP_LABELS, GAP_LEVERS, type ParishRow, type ShownRow } from '@/lib/gaps';
 
@@ -12,8 +13,8 @@ const GREY = '#c9c9c9';
 const EDGES = ['0–19', '20–39', '40–59', '60–79', '80–100'];
 const hatch = 'repeating-linear-gradient(45deg, #c9c9c9 0 4px, #fff 4px 6px)'; // not-published swatch: hatched, never a ramp step
 const bin = (score: number) => Math.min(4, Math.max(0, Math.floor(score / 20)));
-const pct = (x: number) => `${Math.round(x * 100)}%`;
-// TODO(controller): types widen at merge (gapShares: number | null, affected/recoveryReachGap may be null)
+const STATUS: Record<string, string> = { unaware: "Hasn't heard of recovery help", aware_not_applied: "Knows, hasn't applied",
+  applied_waiting: 'Applied, waiting', declined: 'Declined', funded: 'Funded' };
 const FEWER = <span style={{ color: '#767676' }}>fewer than 5</span>;
 const SRC = 'Synthetic + live demo';
 
@@ -62,20 +63,20 @@ export default function ParishMap({ parishes, geojson }: { parishes: ParishRow[]
 function Panel({ r }: { r: ShownRow }) {
   return (
     <div>
-      <p title={SRC}>n = {r.n} · ≈ JMD {r.valueJmd.toLocaleString()}</p>
+      <p title={SRC}>n = {r.n} · ≈ {jmd(r.valueJmd)}</p>
       <p title={SRC}>Recovery reach gap: {r.recoveryReachGap == null || r.affected == null ? FEWER : `${pct(r.recoveryReachGap)} of ${r.affected} affected`}</p>
       {r.recoveryBreakdown.length > 0 && <ul>
-        {r.recoveryBreakdown.map(b => <li key={b.status} title={SRC}>{b.status}: {b.n}</li>)}
+        {r.recoveryBreakdown.map(b => <li key={b.status} title={SRC}>{STATUS[b.status] ?? b.status}: {b.n}</li>)}
         {r.otherStatusesN > 0 && <li title={SRC}>Other statuses combined: {r.otherStatusesN}</li>}
       </ul>}
       <h4>Top blockers</h4>
-      <ul>{r.topBlockers.map(g => <li key={g} title={SRC}><b>{GAP_LABELS[g]}</b> ({(r.gapShares as Record<string, number | null>)[g] == null ? FEWER : pct(r.gapShares[g]!)}) — {GAP_LEVERS[g]}</li>)}</ul>
+      <ul>{r.topBlockers.map(g => <li key={g} title={SRC}><b>{GAP_LABELS[g]}</b> ({r.gapShares[g] == null ? FEWER : pct(r.gapShares[g]!)}) — {GAP_LEVERS[g]}</li>)}</ul>
       <h4>Sectors</h4>
       <ul>
         {r.sectors.map(s => <li key={s.sector} title={SRC}>{s.sector}: {s.n}</li>)}
         {r.otherSectorsN > 0 && <li title={SRC}>Other sectors combined: {r.otherSectorsN}</li>}
       </ul>
-      <p>Need per branch (proxy): <span title={SRC}>{r.needPerBranchJmd === null ? 'no partner branch' : `JMD ${Math.round(r.needPerBranchJmd).toLocaleString()}`}</span> · <span title="Public info">{r.branches} branches</span></p>
+      <p>Need per branch (proxy): <span title={SRC}>{r.needPerBranchJmd === null ? 'no partner branch' : jmd(r.needPerBranchJmd)}</span> · <span title="Public info">{r.branches} branches</span></p>
     </div>
   );
 }
