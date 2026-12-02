@@ -1,3 +1,4 @@
+import programmes from '../data/programmes.json';
 import { test, expect } from 'vitest';
 import { matchProgrammes, nearestPartner, closingMessage } from './programmes';
 import type { NeedRecord } from './schema';
@@ -17,8 +18,25 @@ test('nearestPartner prefers MFI, null for unknown parish', () => {
 test('closing message is advisory and falls back without a partner', () => {
   const m = closingMessage('Thanks', marcia);
   expect(m).toContain('You may be eligible — confirm with the institution.');
+  expect(m).toContain('Programmes that may fit (illustrative, from DBJ public info):');
   expect(m).toContain('Nearest partner:');
   const none = closingMessage('Thanks', { ...marcia, parish: 'Nowhere' as never });
   expect(none).toContain('Ask at any DBJ partner bank or MFI');
   for (const s of [m, none]) expect(s).not.toMatch(/approved|you will receive/i);
+});
+test('no match: no list, no eligibility line, partner kept', () => {
+  // afi-loan covers every real sector, so force an empty match with an unknown sector.
+  const r = { ...marcia, hurricane_impact: false, recovery_status: null, has_collateral: true, sector: 'Other' as never };
+  expect(matchProgrammes(r)).toEqual([]);
+  const m = closingMessage('Thanks', r);
+  expect(m).not.toContain('•'); expect(m).not.toContain('You may be eligible');
+  expect(m).toContain('Ask a DBJ partner bank or MFI which programme suits you.'); expect(m).toContain('Nearest partner:');
+});
+test('non-hurricane, collateral, non-ORBIT sector gets no recovery/guarantee/orbit', () => {
+  const r = { ...marcia, hurricane_impact: false, recovery_status: null, has_collateral: true, sector: 'Shop & retail' } as NeedRecord;
+  const ids = matchProgrammes(r).map(p => p.id);
+  expect(ids).not.toContain('m5-recovery'); expect(ids).not.toContain('cef-guarantee'); expect(ids).not.toContain('orbit');
+});
+test('programme text has no promise words', () => {
+  for (const p of programmes) expect(`${p.name} ${p.purpose}`).not.toMatch(/approved|you will receive|guaranteed/i);
 });

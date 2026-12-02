@@ -21,8 +21,10 @@ export function nearestPartner(parish: string): Partner | null {
 }
 
 export function closingMessage(claudeReply: string, r: NeedRecord): string {
-  const list = matchProgrammes(r).map(p => `• ${p.name}: ${p.purpose}`).join('\n');
+  const ps = matchProgrammes(r);
   const np = nearestPartner(r.parish);
   const where = np ? `Nearest partner: ${np.name} (${np.parish})` : 'Ask at any DBJ partner bank or MFI';
-  return [claudeReply, list, where, 'You may be eligible — confirm with the institution.'].filter(Boolean).join('\n\n');
+  if (!ps.length) return [claudeReply, 'Ask a DBJ partner bank or MFI which programme suits you.', where].join('\n\n');
+  const list = ['Programmes that may fit (illustrative, from DBJ public info):', ...ps.map(p => `• ${p.name}: ${p.purpose}`)].join('\n');
+  return [claudeReply, list, where, 'You may be eligible — confirm with the institution.'].join('\n\n');
 }
