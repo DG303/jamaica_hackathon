@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE — DBJ Deployment Map: gap logic</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --accent:#0a7d5a; --ink:#1d2327; --muted:#69737a; --line:#e3e7ea; --bg:#fafbfb; --warn:#b4521a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:1180px; margin:0 auto; padding:32px 24px 80px; }
+  h1 { font-size:24px; margin:0 0 4px; } h2 { font-size:17px; margin:0 0 12px; } h3 { font-size:15px; margin:0 0 8px; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--warn); border:1px solid var(--warn); border-radius:4px; padding:1px 6px; vertical-align:middle; }
+  .lead { color:var(--muted); max-width:820px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; margin-top:20px; }
+  button { font:inherit; font-size:14px; border:1px solid var(--line); background:#fff; border-radius:6px; padding:6px 12px; cursor:pointer; margin:0 6px 6px 0; }
+  button:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.4; cursor:default; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:20px; }
+  .kv { display:grid; grid-template-columns: max-content 1fr; gap:4px 14px; font-size:14px; }
+  .kv dt { color:var(--muted); } .kv dd { margin:0; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th { text-align:left; font-weight:600; color:var(--muted); border-bottom:1px solid var(--line); padding:6px 8px; white-space:nowrap; }
+  td { border-bottom:1px solid var(--line); padding:7px 8px; vertical-align:top; }
+  tr.hidden td { color:var(--muted); background:#f6f7f8; }
+  tr.changed td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .bar { height:8px; background:var(--line); border-radius:4px; width:90px; display:inline-block; vertical-align:middle; margin-right:6px; }
+  .bar i { display:block; height:100%; background:var(--accent); border-radius:4px; }
+  .chip { display:inline-block; font-size:12px; border:1px solid var(--line); border-radius:10px; padding:0 7px; margin:0 3px 3px 0; white-space:nowrap; }
+  .chip.off { color:var(--muted); border-style:dashed; }
+  .changes { background:#eef7f3; border-left:3px solid var(--accent); padding:10px 14px; border-radius:4px; font-size:14px; }
+  .changes ul { margin:4px 0 0; padding-left:18px; }
+  .note { background:#fff8f0; border-left:3px solid var(--warn); padding:10px 14px; border-radius:4px; font-size:14px; margin-top:10px; }
+  .tabs button.active { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .steps { margin-top:12px; } .steps button { display:block; text-align:left; width:100%; }
+  .steps button.done { background:#eef7f3; border-color:#cfe8dd; color:var(--ink); }
+  label.w { display:flex; align-items:center; gap:8px; font-size:14px; margin-bottom:6px; } label.w input { flex:1; }
+  .muted { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>DBJ Deployment Map: gap logic <span class="tag">Prototype · throwaway</span></h1>
+<p class="lead"><b>The question:</b> If we tag every WhatsApp need record with the gap types in ADR 0003, add them up by parish
+(ADR 0009) and hide any count under 5 (ADR 0006), will the map tell DBJ something true and useful? Or does it hide, distort or
+leak things? Click the buttons to add business owners and watch the parish table change.
+<br><span class="muted">All people are invented. Partner branch counts, programme reach and Hurricane Melissa damage are illustrative. Nothing here has been confirmed by DBJ.</span></p>
+
+<section>
+  <h2>Walkthroughs</h2>
+  <div class="tabs" id="tabs"></div>
+  <div id="scenario"></div>
+</section>
+
+<section>
+  <h2>Try it yourself</h2>
+  <div class="grid">
+    <div>
+      <h3>A business owner sends a WhatsApp message</h3>
+      <div id="personas"></div>
+      <h3 style="margin-top:14px">Volume</h3>
+      <button data-act='{"type":"synthetic","count":10}'>Add 10 invented owners</button>
+      <button data-act='{"type":"synthetic","count":100}'>Add 100 invented owners</button>
+      <button data-act='{"type":"withdrawLatest"}'>Latest owner asks us to delete their record</button>
+      <h3 style="margin-top:14px">DBJ data</h3>
+      <button data-act='{"type":"shareReachData"}'>DBJ shares money already lent per parish (illustrative)</button>
+      <button data-act='{"type":"reset"}'>Start over</button>
+    </div>
+    <div>
+      <h3>Priority score weights (a DBJ policy choice, not the AI's)</h3>
+      <div id="weights"></div>
+      <label class="w">Privacy: never show a count under
+        <select id="suppress"><option selected>5</option><option>10</option><option>20</option></select></label>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Inside the intake <span class="tag">Private · never shown to DBJ or published</span></h2>
+  <div id="latest"></div>
+</section>
+
+<section>
+  <h2>What DBJ sees</h2>
+  <div id="changes"></div>
+  <dl class="kv" id="summary" style="margin-top:14px"></dl>
+  <div style="overflow-x:auto; margin-top:16px"><table id="map"></table></div>
+</section>
+
+</main>
+
+<!-- ================================================================
+     PORTABLE LOGIC MODULE: pure, no DOM. Lift this into the real
+     app (e.g. lib/gaps.ts) once the rules below are agreed.
+     ================================================================ -->
+<script id="model">
+const Model = (() => {
+  const PARISHES = ['Kingston','St. Andrew','St. Thomas','Portland','St. Mary','St. Ann','Trelawny',
+    'St. James','Hanover','Westmoreland','St. Elizabeth','Manchester','Clarendon','St. Catherine'];
+  const SECTORS = ['Food & bakery','Farming & fishing','Shop & retail','Tourism','Transport','Trades & services'];
+  const DOCS = ['TRN','Tax compliance certificate','Business registration','Bookkeeping records'];
+  // Illustrative only: these parishes are treated as hardest hit by Hurricane Melissa.
+  const MELISSA_HIT = ['St. Elizabeth','Westmoreland','Hanover','St. James','Trelawny','Manchester'];
+  // Illustrative only: DBJ partner bank/MFI branches per parish.
+  const PARTNER_BRANCHES = { 'Kingston':9,'St. Andrew':12,'St. Thomas':0,'Portland':1,'St. Mary':2,'St. Ann':3,'Trelawny':1,
+    'St. James':5,'Hanover':1,'Westmoreland':2,'St. Elizabeth':2,'Manchester':4,'Clarendon':4,'St. Catherine':8 };
+  // Illustrative only: programme money already reaching each parish, J$ millions (ADR open question 3).
+  const PROGRAMME_REACH_JMD_M = { 'Kingston':60,'St. Andrew':80,'St. Thomas':5,'Portland':8,'St. Mary':10,'St. Ann':20,'Trelawny':6,
+    'St. James':30,'Hanover':4,'Westmoreland':10,'St. Elizabeth':12,'Manchester':25,'Clarendon':18,'St. Catherine':45 };
+
+  // Record-level gaps (ADR 0003). Deployment and partner-coverage gaps are parish-level: one record can't carry them.
+  const RECORD_GAPS = ['recoveryReach','awareness','readiness','collateral'];
+  const GAP_LABELS = { recoveryReach:'Hit by Melissa, not reached by recovery funds', awareness:"Doesn't know any DBJ programme",
+    readiness:'Missing paperwork', collateral:'No collateral' };
+
+  // label is for the demo button only. It never enters the need record.
+  const PERSONAS = {
+    marcia:  { label:'Marcia, baker, Santa Cruz', parish:'St. Elizabeth', sector:'Food & bakery', amountJmd:1800000,
+               hurricaneImpact:true, awareOfRecovery:false, awareOfAnyProgramme:false, hasCollateral:false,
+               missingDocs:['Tax compliance certificate','Bookkeeping records'], ownerCategory:'women' },
+    paulette:{ label:'Paulette, farmer, Junction', parish:'St. Elizabeth', sector:'Farming & fishing', amountJmd:900000,
+               hurricaneImpact:true, awareOfRecovery:true, awareOfAnyProgramme:true, hasCollateral:true,
+               missingDocs:[], ownerCategory:null },
+    devon:   { label:'Devon, fisherman, Whitehouse', parish:'Westmoreland', sector:'Farming & fishing', amountJmd:600000,
+               hurricaneImpact:true, awareOfRecovery:false, awareOfAnyProgramme:true, hasCollateral:false,
+               missingDocs:['Business registration'], ownerCategory:'none' },
+    keisha:  { label:'Keisha, cook shop, Morant Bay', parish:'St. Thomas', sector:'Food & bakery', amountJmd:400000,
+               hurricaneImpact:false, awareOfRecovery:false, awareOfAnyProgramme:false, hasCollateral:false,
+               missingDocs:['TRN'], ownerCategory:'youth' },
+    andre:   { label:'Andre, tour driver, New Kingston', parish:'Kingston', sector:'Transport', amountJmd:3500000,
+               hurricaneImpact:false, awareOfRecovery:false, awareOfAnyProgramme:true, hasCollateral:true,
+               missingDocs:[], ownerCategory:'none' },
+  };
+
+  const initialState = () => ({
+    records: [], nextId: 1, seed: 1,
+    weights: { needValue: 40, recoveryReach: 40, partnerCoverage: 20 },
+    suppressAt: 5,
+    programmeReach: null,
+  });
+
+  function rng(seed) { // mulberry32: same seed, same invented owners, every run
+    return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+
+  function synthetic(seed, count) {
+    const r = rng(seed), pick = a => a[Math.floor(r() * a.length)];
+    const weighted = PARISHES.flatMap(p => MELISSA_HIT.includes(p) ? [p, p, p] : [p]);
+    return Array.from({ length: count }, () => {
+      const parish = pick(weighted);
+      const hurricaneImpact = r() < (MELISSA_HIT.includes(parish) ? 0.7 : 0.1);
+      const awareOfRecovery = hurricaneImpact && r() < 0.3;
+      return { synthetic: true, parish, sector: pick(SECTORS),
+        amountJmd: Math.round(200000 * Math.pow(25, r()) / 10000) * 10000,
+        hurricaneImpact, awareOfRecovery, awareOfAnyProgramme: awareOfRecovery || r() < 0.45,
+        hasCollateral: r() < 0.35, missingDocs: DOCS.filter(() => r() < 0.3),
+        ownerCategory: r() < 0.5 ? null : pick(['women', 'youth', 'first-time', 'none']) };
+    });
+  }
+
+  function reducer(state, action) {
+    switch (action.type) {
+      case 'intake': {
+        const { label, ...record } = PERSONAS[action.persona]; // need record: no name, phone, TRN, email or address
+        return { ...state, records: [...state.records, { ...record, id: state.nextId }], nextId: state.nextId + 1 };
+      }
+      case 'synthetic': {
+        const batch = synthetic(state.seed, action.count).map((rec, i) => ({ ...rec, id: state.nextId + i }));
+        return { ...state, records: [...state.records, ...batch], nextId: state.nextId + batch.length, seed: state.seed + 1 };
+      }
+      case 'withdrawLatest': // right to delete (ADR 0006)
+        return { ...state, records: state.records.slice(0, -1) };
+      case 'setWeight':
+        return { ...state, weights: { ...state.weights, [action.key]: action.value } };
+      case 'setWeights':
+        return { ...state, weights: { ...action.weights } };
+      case 'setSuppression':
+        return { ...state, suppressAt: action.value };
+      case 'shareReachData':
+        return { ...state, programmeReach: PROGRAMME_REACH_JMD_M };
+      case 'reset':
+        return initialState();
+      default:
+        return state;
+    }
+  }
+
+  function gapsFor(r) {
+    const g = [];
+    if (r.hurricaneImpact && !r.awareOfRecovery) g.push('recoveryReach');
+    if (!r.awareOfAnyProgramme) g.push('awareness');
+    if (r.missingDocs.length) g.push('readiness');
+    if (!r.hasCollateral) g.push('collateral');
+    return g;
+  }
+
+  // Data Protection Act, 2020: no published count may trace back to one person.
+  // Hide cells under k; if the hidden cells add up to under k, also hide the next-smallest,
+  // otherwise (total − visible cells) would reveal them.
+  function suppress(cells, k) {
+    const sorted = cells.filter(c => c.n > 0).sort((a, b) => a.n - b.n);
+    const hidden = new Set(sorted.filter(c => c.n < k).map(c => c.key));
+    let total = sorted.filter(c => hidden.has(c.key)).reduce((t, c) => t + c.n, 0);
+    for (const c of sorted) {
+      if (!hidden.size || total >= k) break;
+      if (!hidden.has(c.key)) { hidden.add(c.key); total += c.n; }
+    }
+    return hidden;
+  }
+
+  const islandTotal = state => state.records.length >= state.suppressAt ? state.records.length : null;
+
+  function deriveMap(state) {
+    const k = state.suppressAt;
+    const rows = PARISHES.map(parish => {
+      const rs = state.records.filter(r => r.parish === parish);
+      const n = rs.length;
+      const valueJmd = rs.reduce((s, r) => s + r.amountJmd, 0);
+      const affected = rs.filter(r => r.hurricaneImpact);
+      // null = no Melissa-affected owners here. NOT the same as 0% (= all of them reached).
+      const recoveryReachGap = affected.length ? affected.filter(r => !r.awareOfRecovery).length / affected.length : null;
+      const gapShares = Object.fromEntries(RECORD_GAPS.map(g => [g, n ? rs.filter(r => gapsFor(r).includes(g)).length / n : 0]));
+      const answered = rs.filter(r => r.ownerCategory != null); // inclusion is optional: only count people who answered
+      const inclusionShare = answered.length ? answered.filter(r => r.ownerCategory !== 'none').length / answered.length : null;
+      const reachJmd = state.programmeReach ? state.programmeReach[parish] * 1e6 : null;
+      const deploymentGap = reachJmd == null || !n ? null : Math.max(0, valueJmd - reachJmd) / valueJmd;
+      const branches = PARTNER_BRANCHES[parish];
+      const sectors = SECTORS.map(sector => ({ sector, n: rs.filter(r => r.sector === sector).length })).filter(s => s.n);
+      return { parish, n, valueJmd, affected: affected.length, recoveryReachGap, gapShares, inclusionShare, answered: answered.length,
+        deploymentGap, branches, sectors };
+    });
+
+    const maxValue = Math.max(1, ...rows.map(r => r.valueJmd));
+    const maxPerBranch = Math.max(1e-9, ...rows.filter(r => r.branches).map(r => r.n / r.branches));
+    const w = state.weights, wSum = w.needValue + w.recoveryReach + w.partnerCoverage;
+    const hiddenParishes = suppress(rows.map(r => ({ key: r.parish, n: r.n })), k);
+
+    return rows.map(r => {
+      if (!r.n || hiddenParishes.has(r.parish)) return { parish: r.parish, branches: r.branches, shown: false }; // no numbers leave the module
+      const needValueNorm = r.valueJmd / maxValue;
+      const partnerCoverageGap = !r.n ? 0 : r.branches === 0 ? 1 : (r.n / r.branches) / maxPerBranch;
+      const score = !r.n || !wSum ? null : Math.round(100 * (w.needValue * needValueNorm
+        + w.recoveryReach * (r.recoveryReachGap ?? 0) + w.partnerCoverage * partnerCoverageGap) / wSum);
+      const hiddenSectors = suppress(r.sectors.map(s => ({ key: s.sector, n: s.n })), k);
+      const topBlockers = RECORD_GAPS.filter(g => r.gapShares[g] > 0).sort((a, b) => r.gapShares[b] - r.gapShares[a]).slice(0, 3);
+      return { ...r, shown: true, needValueNorm, partnerCoverageGap, score, topBlockers,
+        sectors: r.sectors.filter(s => !hiddenSectors.has(s.sector)),
+        otherSectorsN: r.sectors.filter(s => hiddenSectors.has(s.sector)).reduce((t, s) => t + s.n, 0) };
+    }).sort((a, b) => b.shown - a.shown || (a.shown ? (b.score ?? 0) - (a.score ?? 0) : 0) || a.parish.localeCompare(b.parish));
+  }
+
+  return { PERSONAS, GAP_LABELS, initialState, reducer, gapsFor, deriveMap, islandTotal, suppress };
+})();
+</script>
+
+<!-- ================= THROWAWAY PAGE SHELL ================= -->
+<script>
+const M = Model;
+let state = M.initialState(), lastChanges = null;
+const $ = id => document.getElementById(id);
+const pct = x => x == null ? '—' : Math.round(x * 100) + '%';
+const jmd = v => 'J$' + (v / 1e6).toFixed(1) + 'M';
+const bar = x => `<span class="bar"><i style="width:${Math.round((x ?? 0) * 100)}%"></i></span>`;
+
+function dispatch(...actions) {
+  const before = new Map(M.deriveMap(state).map(r => [r.parish, r]));
+  actions.forEach(a => state = M.reducer(state, a));
+  const after = M.deriveMap(state), notes = [];
+  for (const r of after) {
+    const b = before.get(r.parish), bits = [];
+    if (!b.shown && r.shown) bits.push(`now shown: ${r.n} needs`);
+    else if (b.shown && !r.shown) bits.push('no longer shown (privacy)');
+    else if (r.shown) {
+      if (b.n !== r.n) bits.push(`${b.n} → ${r.n} needs`);
+      if (b.score !== r.score) bits.push(`priority ${b.score ?? '—'} → ${r.score ?? '—'}`);
+    }
+    if (bits.length) notes.push({ parish: r.parish, text: bits.join(', ') });
+  }
+  lastChanges = notes;
+  render();
+}
+
+function renderSummary() {
+  const w = state.weights, island = M.islandTotal(state);
+  $('summary').innerHTML = `
+    <dt>Needs across Jamaica</dt><dd>${island ?? `Not shown (under ${state.suppressAt})`}</dd>
+    <dt>Priority weights</dt><dd>Money needed ${w.needValue} · Recovery not reaching ${w.recoveryReach} · Few partner branches ${w.partnerCoverage}</dd>
+    <dt>Privacy rule</dt><dd>No count under ${state.suppressAt}, and no hidden count that can be worked out by subtraction (Data Protection Act, 2020)</dd>
+    <dt>DBJ lending data</dt><dd>${state.programmeReach ? 'Shared (illustrative)' : 'Not shared, so the deployment gap can’t be calculated'}</dd>`;
+  const r = state.records.at(-1);
+  $('latest').innerHTML = !r ? '<p class="muted">No need records yet.</p>' : `<h3>Latest need record (#${r.id})</h3>
+    <dl class="kv"><dt>Parish / sector</dt><dd>${r.parish} · ${r.sector}</dd><dt>Asking for</dt><dd>${jmd(r.amountJmd)}</dd>
+    <dt>Melissa damage</dt><dd>${r.hurricaneImpact ? 'Yes' : 'No'}${r.hurricaneImpact ? (r.awareOfRecovery ? ', knows about recovery funds' : ', <b>has not heard of recovery funds</b>') : ''}</dd>
+    <dt>Gaps tagged</dt><dd>${M.gapsFor(r).map(g => `<span class="chip">${M.GAP_LABELS[g]}</span>`).join('') || 'none'}</dd>
+    <dt>Not kept</dt><dd>Name, phone number, TRN, email, street address, community</dd></dl>`;
+  $('changes').innerHTML = lastChanges == null ? '' : lastChanges.length
+    ? `<div class="changes"><b>What just changed</b><ul>${lastChanges.map(c => `<li><b>${c.parish}:</b> ${c.text}</li>`).join('')}</ul></div>`
+    : `<div class="changes">Nothing DBJ can see changed.</div>`;
+}
+
+function renderMap() {
+  const rows = M.deriveMap(state), changed = new Set((lastChanges || []).map(c => c.parish));
+  $('map').innerHTML = `<tr><th>Parish</th><th>Needs</th><th>Money asked</th><th title="Weighted blend; weights are DBJ policy">Priority score</th>
+    <th title="Of owners hit by Melissa, share who haven't heard of recovery funds">Recovery not reaching</th>
+    <th title="Money asked minus money already lent here">Deployment gap</th><th title="Needs per partner branch, compared with other parishes">Few partner branches</th>
+    <th>Top blockers</th><th>Sectors</th></tr>` + rows.map(r => {
+    const cls = (r.shown ? '' : 'hidden') + (changed.has(r.parish) ? ' changed' : '');
+    if (!r.shown) return `<tr class="${cls}"><td>${r.parish}</td><td colspan="8">Not shown: too few needs to show safely, or held back so a smaller parish can’t be worked out · ${r.branches} partner branches</td></tr>`;
+    return `<tr class="${cls}"><td><b>${r.parish}</b></td><td>${r.n}</td><td>${jmd(r.valueJmd)}</td>
+      <td>${r.score == null ? '—' : bar(r.score / 100) + r.score}</td>
+      <td>${r.recoveryReachGap == null ? '<span class="muted">n/a (no one hit by Melissa)</span>' : bar(r.recoveryReachGap) + pct(r.recoveryReachGap) + ` <span class="muted">of ${r.affected}</span>`}</td>
+      <td>${r.deploymentGap == null ? '<span class="muted">needs DBJ data</span>' : bar(r.deploymentGap) + pct(r.deploymentGap)}</td>
+      <td>${bar(r.partnerCoverageGap)}${pct(r.partnerCoverageGap)} <span class="muted">${r.branches} branch${r.branches === 1 ? '' : 'es'}</span></td>
+      <td>${r.topBlockers.map(g => `<span class="chip">${M.GAP_LABELS[g]} ${pct(r.gapShares[g])}</span>`).join('')}</td>
+      <td>${r.sectors.map(s => `<span class="chip">${s.sector}: ${s.n}</span>`).join('')}${r.otherSectorsN ? `<span class="chip off">Other sectors combined: ${r.otherSectorsN}</span>` : ''}</td></tr>`;
+  }).join('');
+}
+
+function renderControls() {
+  $('personas').innerHTML = Object.entries(M.PERSONAS).map(([k, p]) =>
+    `<button data-act='{"type":"intake","persona":"${k}"}'>${p.label} (${p.parish})</button>`).join('');
+  const labels = { needValue: 'Money needed', recoveryReach: 'Recovery not reaching', partnerCoverage: 'Few partner branches' };
+  $('weights').innerHTML = Object.entries(state.weights).map(([k, v]) =>
+    `<label class="w">${labels[k]} <input type="range" min="0" max="100" value="${v}" data-weight="${k}"> <b>${v}</b></label>`).join('');
+  $('suppress').value = state.suppressAt;
+}
+
+// ---- Guided walkthroughs ----
+const P = persona => ({ type: 'intake', persona });
+const SCENARIOS = [
+  { title: '1 · Marcia’s demo story',
+    intro: 'This is the 2-minute demo from ADR 0002. Marcia messages on WhatsApp, and then St. Elizabeth should “light up” on DBJ’s map. Watch whether it actually does.',
+    steps: [
+      { label: 'Marcia (baker, St. Elizabeth) sends her message', acts: [P('marcia')],
+        note: 'Her need record keeps no name, phone, TRN or email (see “Inside the intake”). On DBJ’s map St. Elizabeth looks exactly like a parish nobody has messaged from, and even the island total is held back while it is under 5. Nothing points to her. The cost: one live message on stage can’t light up a parish.' },
+      { label: 'Add 100 invented owners', acts: [{ type: 'synthetic', count: 100 }],
+        note: 'Now St. Elizabeth is visible and Marcia is one of the people counted in “Recovery not reaching”. The demo needs the synthetic volume loaded <i>before</i> she messages.' },
+    ] },
+  { title: '2 · No one hit ≠ everyone reached',
+    intro: 'St. Thomas wasn’t hit by Melissa and has no partner branch. What does the recovery column say?',
+    steps: [
+      { label: 'Keisha (cook shop, St. Thomas) messages, five times over', acts: [P('keisha'), P('keisha'), P('keisha'), P('keisha'), P('keisha')],
+        note: '“Recovery not reaching” shows n/a, not 0%. A 0% would wrongly read as “recovery money fully reaching St. Thomas”. In the score, n/a counts as 0, which is a choice DBJ should confirm. With no branches, “Few partner branches” is 100%.' },
+      { label: 'Andre (tour driver, Kingston) messages, five times over', acts: [P('andre'), P('andre'), P('andre'), P('andre'), P('andre')],
+        note: 'Kingston asks for far more money (J$17.5M vs J$2M), so it outranks St. Thomas, even though St. Thomas has no partner to lend through. Kingston also shows 100% “Few partner branches” with 9 branches, because the measure is compared against the other parishes, and Kingston is the only other parish with data. Relative measures go wrong when only a few parishes have data.' },
+    ] },
+  { title: '3 · Weights are policy',
+    intro: 'The same 200 owners, ranked under two different DBJ policies. The AI never sets these.',
+    steps: [
+      { label: 'Add 200 invented owners', acts: [{ type: 'reset' }, { type: 'synthetic', count: 200 }], note: 'Note the order of the top parishes.' },
+      { label: 'Policy: “follow the hurricane”', acts: [{ type: 'setWeights', weights: { needValue: 10, recoveryReach: 80, partnerCoverage: 10 } }],
+        note: '<b>Surprise:</b> the top of the list is St. Thomas, Portland, Clarendon, places Melissa barely touched. Portland had 1 affected owner who hadn’t heard of recovery funds, so it scores 100%, while St. Elizabeth (15 affected) scores 73%. The ratio ignores how many people it is based on. Fix before the demo: multiply by the number affected, or set a minimum count.' },
+      { label: 'Policy: “follow the money”', acts: [{ type: 'setWeights', weights: { needValue: 80, recoveryReach: 10, partnerCoverage: 10 } }],
+        note: 'Now the Melissa parishes lead, but only because they have the most records. “Money needed” rewards volume, and in real life volume will follow wherever the WhatsApp number was advertised. Someone at DBJ has to own this choice.' },
+    ] },
+  { title: '4 · Can anyone work out it’s Marcia?',
+    intro: 'Data Protection Act, 2020: nothing published may be detailed enough to trace back to one person. Small counts are hidden, but can a hidden count be worked out from the ones that are shown?',
+    steps: [
+      { label: 'Five farmers in St. Elizabeth message (Paulette ×5)', acts: [P('paulette'), P('paulette'), P('paulette'), P('paulette'), P('paulette')],
+        note: 'St. Elizabeth: 5 needs, all farming. Visible.' },
+      { label: 'Marcia (baker) messages', acts: [P('marcia')],
+        note: 'St. Elizabeth shows 6 needs. Hiding only “Food & bakery: 1” wouldn’t be enough: 6 total − 5 farming = 1 baker, and that’s Marcia. So farming is hidden too, and DBJ sees only “Other sectors combined: 6”. It can’t even tell that a baker messaged. This is <b>complementary suppression</b>, and the same rule protects small parishes against the island total.' },
+      { label: 'Marcia asks us to delete her record', acts: [{ type: 'withdrawLatest' }],
+        note: 'Her record is gone and the count drops from 6 to 5. Anyone comparing two screenshots learns that one St. Elizabeth record left. That doesn’t name her, but a live map makes before/after comparison easy, so production should publish on a schedule (e.g. weekly), not live.' },
+    ] },
+  { title: '5 · Deployment gap needs DBJ’s own data',
+    intro: 'Primary question #1 in ADR 0002 is “where should DBJ deploy money?” That needs to know where money already goes.',
+    steps: [
+      { label: 'Add 100 invented owners', acts: [{ type: 'synthetic', count: 100 }],
+        note: '“Deployment gap” is blank everywhere. With intake data alone we know the demand, but not what DBJ already supplies. The priority score uses “Money needed” in its place.' },
+      { label: 'DBJ shares lending per parish (illustrative)', acts: [{ type: 'shareReachData' }],
+        note: 'Now the gap appears. This is open question 3 for DBJ staff: without parish-level lending data, the main question can only be answered by stand-ins.' },
+    ] },
+];
+let tab = 0, step = 0;
+function renderScenario() {
+  $('tabs').innerHTML = SCENARIOS.map((s, i) => `<button data-tab="${i}" class="${i === tab ? 'active' : ''}">${s.title}</button>`).join('');
+  const s = SCENARIOS[tab];
+  $('scenario').innerHTML = `<p>${s.intro}</p><div class="steps">
+    <button class="${step === 0 ? 'primary' : 'done'}" data-step="0">▶ Start this walkthrough (clears everything)</button>
+    ${s.steps.map((st, i) => `<button data-step="${i + 1}" ${i + 1 === step ? 'class="primary"' : i + 1 < step ? 'class="done"' : ''}
+      ${i + 1 > step ? 'disabled' : ''}>${i + 1}. ${st.label}</button>
+      ${i + 1 < step ? `<div class="note">${st.note}</div>` : ''}`).join('')}</div>`;
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.act) dispatch(JSON.parse(t.dataset.act));
+  if (t.dataset.tab) { tab = +t.dataset.tab; step = 0; renderScenario(); }
+  if (t.dataset.step) {
+    const n = +t.dataset.step, s = SCENARIOS[tab];
+    if (n === 0) { dispatch({ type: 'reset' }); step = 1; }
+    else if (n === step) { dispatch(...s.steps[n - 1].acts); step = n + 1; }
+  }
+  renderScenario();
+});
+document.addEventListener('change', e => {
+  if (e.target.dataset.weight) dispatch({ type: 'setWeight', key: e.target.dataset.weight, value: +e.target.value });
+  if (e.target.id === 'suppress') dispatch({ type: 'setSuppression', value: +e.target.value });
+});
+function render() { renderControls(); renderSummary(); renderMap(); }
+render(); renderScenario();
+</script>
+</body>
+</html>
