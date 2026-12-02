@@ -35,7 +35,7 @@ export function synthetic(seed: number, count: number, melissaHit: string[], k: 
     };
   };
   const out = Array.from({ length: count }, () => make(pick(weighted), pick(SECTORS)));
-  // Floor (ADR 0006): each hit parish x (top-2 sectors + Food & bakery) has (>= k) records.
+  // Floor (ADR 0006): each hit parish x (top-2 sectors + Food & bakery) has >= k records.
   for (const p of melissaHit as NeedRecord['parish'][]) {
     const n = (s: string) => out.filter(x => x.parish === p && x.sector === s).length;
     const top2 = [...SECTORS].sort((a, b) => n(b) - n(a)).slice(0, 2);

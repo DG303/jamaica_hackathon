@@ -29,8 +29,8 @@ test('recovery reach gap counts declined and waiting as not reached; funded as r
   const se = row(rs) as ShownRow;
   expect(se.recoveryReachGap).toBeNull(); // 4 not funded / 1 funded: complement < k
   expect(se.affected).toBe(5);
-  expect(se.valueJmd).toBe(5 * 2_500_000);
-  expect(se.needPerBranchJmd).toBe(5 * 2_500_000 / 2);
+  expect(se.valueJmd).toBe(13_000_000); // 12.5M rounded to J$1M
+  expect(se.needPerBranchJmd).toBe(6_500_000);
   expect(se.recoveryBreakdown).toEqual([]); expect(se.otherStatusesN).toBe(5);
 });
 test('fewer than 5 affected → recoveryReachGap null and affected unpublished', () => {
@@ -76,7 +76,10 @@ test('leak property: every implied count is 0 or >= 5', () => {
       const nf = Math.round(r.recoveryReachGap * r.affected!); ok(nf); ok(r.affected! - nf);
     }
     if (r.affected === null) { expect(r.recoveryReachGap).toBeNull(); expect(r.recoveryBreakdown).toEqual([]); expect(r.otherStatusesN).toBe(0); }
-    for (const v of Object.values(r.gapShares)) if (v !== null) { const c = Math.round(v * r.n); ok(c); ok(r.n - c); }
+    for (const [g, v] of Object.entries(r.gapShares)) if (v !== null) {
+      const c = Math.round(v * r.n); ok(c); ok(r.n - c);
+      if (g === 'recoveryReach') { expect(r.affected).not.toBeNull(); ok(r.affected! - c); }
+    }
     if (r.affected === null) expect(r.gapShares.recoveryReach).toBeNull();
     r.sectors.forEach(s => ok(s.n)); ok(r.otherSectorsN);
     ok(r.n - r.sectors.reduce((t, s) => t + s.n, 0));
@@ -84,4 +87,23 @@ test('leak property: every implied count is 0 or >= 5', () => {
     if (r.affected !== null) ok(r.affected - r.recoveryBreakdown.reduce((t, b) => t + b.n, 0));
   }
   expect(shown).toBeGreaterThan(20);
+});
+
+test('gapShares.recoveryReach is null when the reach gap is withheld (funded = affected - share*n)', () => {
+  const rs = [...Array(7).fill(rec()), ...Array(3).fill(rec({ recovery_status: 'funded' })),
+    ...Array(20).fill(rec({ hurricane_impact: false, recovery_status: null }))];
+  const se = row(rs) as ShownRow;
+  expect(se.affected).toBe(10); expect(se.recoveryReachGap).toBeNull(); expect(se.gapShares.recoveryReach).toBeNull();
+});
+test('hidden parish does not influence shown rows via normalisation maxima', () => {
+  const base = [...Array(10).fill(rec()), ...Array(8).fill(rec({ parish: 'Portland' }))];
+  const hidden = [...Array(4).fill(rec({ parish: 'Kingston', need_band: 'over_30m' })), rec({ parish: 'Hanover' })]; // total 5: no extra cell hidden
+  const br = { ...BR, Kingston: 1 }; // 4 records / 1 branch: highest n/branches, and hidden
+  const a = deriveMap(base, br, W, 5), b = deriveMap([...base, ...hidden], br, W, 5);
+  expect(b.find(r => r.parish === 'Kingston')!.shown).toBe(false);
+  for (const p of ['St. Elizabeth', 'Portland']) expect(b.find(r => r.parish === p)).toEqual(a.find(r => r.parish === p));
+});
+test('valueJmd is rounded to J$1M', () => {
+  const se = row(Array(5).fill(rec({ need_band: 'under_250k' }))) as ShownRow; // 5 x 150k = 750k
+  expect(se.valueJmd).toBe(1_000_000); expect(se.needPerBranchJmd).toBe(500_000);
 });

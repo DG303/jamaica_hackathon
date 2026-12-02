@@ -67,13 +67,14 @@ function publish<T extends string>(cells: { key: T; n: number }[], k: number) {
 export function deriveMap(records: NeedRecord[], branches: Record<string, number>, weights: Weights, k: number): ParishRow[] {
   const rows = PARISHES.map(parish => {
     const rs = records.filter(r => r.parish === parish);
-    const valueJmd = rs.reduce((s, r) => s + BAND_MIDPOINT_JMD[r.need_band], 0);
+    const valueJmd = Math.round(rs.reduce((s, r) => s + BAND_MIDPOINT_JMD[r.need_band], 0) / 1e6) * 1e6; // J$1M: band mixes can't be pinned
     return { parish, rs, n: rs.length, valueJmd, branches: branches[parish] ?? 0 };
   });
-  const maxPerBranch = Math.max(1e-9, ...rows.filter(r => r.branches).map(r => r.n / r.branches));
-  const w = weights, wSum = w.needValue + w.recoveryReach + w.partnerCoverage;
-  const maxValue = Math.max(1, ...rows.map(r => r.valueJmd));
   const hiddenParishes = suppress(rows.map(r => ({ key: r.parish, n: r.n })), k);
+  const vis = rows.filter(r => r.n && !hiddenParishes.has(r.parish)); // maxima over shown rows only: hidden n must not leak
+  const maxPerBranch = Math.max(1e-9, ...vis.filter(r => r.branches).map(r => r.n / r.branches));
+  const w = weights, wSum = w.needValue + w.recoveryReach + w.partnerCoverage;
+  const maxValue = Math.max(1, ...vis.map(r => r.valueJmd));
 
   const out = rows.map((r): ParishRow => {
     if (!r.n || hiddenParishes.has(r.parish)) return { parish: r.parish, branches: r.branches, shown: false }; // no numbers leave the module
@@ -83,7 +84,7 @@ export function deriveMap(records: NeedRecord[], branches: Record<string, number
     const recoveryReachGap = affectedOk && affected.length > 0 && ok(notFunded, affected.length, k) ? notFunded / affected.length : null;
     const gapShares = Object.fromEntries(RECORD_GAPS.map(g => {
       const c = r.rs.filter(x => gapsFor(x).includes(g)).length;
-      return [g, ok(c, r.n, k) && (g !== 'recoveryReach' || affectedOk) ? c / r.n : null];
+      return [g, ok(c, r.n, k) && (g !== 'recoveryReach' || recoveryReachGap !== null) ? c / r.n : null];
     })) as Record<GapKey, number | null>;
     const partnerCoverageGap = r.branches === 0 ? 1 : (r.n / r.branches) / maxPerBranch;
     const score = !wSum ? 0 : Math.round(100 * (w.needValue * r.valueJmd / maxValue
