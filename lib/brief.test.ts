@@ -45,6 +45,6 @@ test('retry is told the problems; chips are formatted and deduped', async () => 
     .mockResolvedValueOnce({ stop_reason: 'end_turn', parsed_output: b('ok, a proxy', ids) });
   const r = await generateBrief(pub);
   expect(parse.mock.calls[1][0].messages[1].content).toContain('says under-used');
-  expect(r).toEqual({ paragraphs: [{ text: 'ok', metrics: [
+  expect(r).toEqual({ paragraphs: [{ text: 'ok, a proxy', metrics: [
     { id: 'St. Elizabeth.gapShares.collateral', value: '50%' }, { id: 'St. Elizabeth.needPerBranchJmd', value: 'J$2.5M' }] }] });
 });
