@@ -61,7 +61,7 @@ export const islandTotal = (records: NeedRecord[], k: number): number | null => 
 // Split cells into published ones and one merged "other" count (complementary suppression).
 function publish<T extends string>(cells: { key: T; n: number }[], k: number) {
   const nz = cells.filter(c => c.n > 0), hidden = suppress(nz, k);
-  return { shown: nz.filter(c => !hidden.has(c.key)), other: nz.filter(c => hidden.has(c.key)).reduce((t, c) => t + c.n, 0) };
+  return { shown: nz.filter(c => !hidden.has(c.key)), other: nz.filter(c => hidden.has(c.key)).reduce((t, c) => t + c.n, 0), hiddenKeys: [...hidden] };
 }
 
 export function deriveMap(records: NeedRecord[], branches: Record<string, number>, weights: Weights, k: number): ParishRow[] {
@@ -81,7 +81,12 @@ export function deriveMap(records: NeedRecord[], branches: Record<string, number
     const affected = r.rs.filter(x => x.hurricane_impact);
     const affectedOk = ok(affected.length, r.n, k); // Review Focus 4: small affected counts are not published
     const notFunded = affected.filter(x => x.recovery_status !== 'funded').length;
-    const recoveryReachGap = affectedOk && affected.length > 0 && ok(notFunded, affected.length, k) ? notFunded / affected.length : null;
+    const rec = affectedOk
+      ? publish(RECOVERY_STATUS.map(s => ({ key: s as string, n: affected.filter(x => x.recovery_status === s).length })), k)
+      : { shown: [], other: 0, hiddenKeys: [] as string[] };
+    // gap = 1 - funded/affected: with funded inside a merged "other" of 2+ statuses, other - funded would expose the rest
+    const fundedPinned = rec.hiddenKeys.includes('funded') && rec.hiddenKeys.length > 1;
+    const recoveryReachGap = affectedOk && affected.length > 0 && !fundedPinned && ok(notFunded, affected.length, k) ? notFunded / affected.length : null;
     const gapShares = Object.fromEntries(RECORD_GAPS.map(g => {
       const c = r.rs.filter(x => gapsFor(x).includes(g)).length;
       return [g, ok(c, r.n, k) && (g !== 'recoveryReach' || recoveryReachGap !== null) ? c / r.n : null];
@@ -90,9 +95,6 @@ export function deriveMap(records: NeedRecord[], branches: Record<string, number
     const score = !wSum ? 0 : Math.round(100 * (w.needValue * r.valueJmd / maxValue
       + w.recoveryReach * (recoveryReachGap ?? 0) + w.partnerCoverage * partnerCoverageGap) / wSum);
     const sec = publish(SECTORS.map(s => ({ key: s as string, n: r.rs.filter(x => x.sector === s).length })), k);
-    const rec = affectedOk
-      ? publish(RECOVERY_STATUS.map(s => ({ key: s as string, n: affected.filter(x => x.recovery_status === s).length })), k)
-      : { shown: [], other: 0 };
     return {
       parish: r.parish, branches: r.branches, shown: true, n: r.n, valueJmd: r.valueJmd,
       needPerBranchJmd: r.branches ? r.valueJmd / r.branches : null,

@@ -74,6 +74,8 @@ test('leak property: every implied count is 0 or >= 5', () => {
     if (r.recoveryReachGap !== null) {
       expect(r.affected).not.toBeNull();
       const nf = Math.round(r.recoveryReachGap * r.affected!); ok(nf); ok(r.affected! - nf);
+      const funded = r.affected! - nf; // gap shown + funded hidden: the rest of "other" must not be derivable
+      if (funded > 0 && !r.recoveryBreakdown.some(b => b.status === 'funded')) ok(r.otherStatusesN - funded);
     }
     if (r.affected === null) { expect(r.recoveryReachGap).toBeNull(); expect(r.recoveryBreakdown).toEqual([]); expect(r.otherStatusesN).toBe(0); }
     for (const [g, v] of Object.entries(r.gapShares)) if (v !== null) {
@@ -94,6 +96,12 @@ test('gapShares.recoveryReach is null when the reach gap is withheld (funded = a
     ...Array(20).fill(rec({ hurricane_impact: false, recovery_status: null }))];
   const se = row(rs) as ShownRow;
   expect(se.affected).toBe(10); expect(se.recoveryReachGap).toBeNull(); expect(se.gapShares.recoveryReach).toBeNull();
+});
+test('reach gap withheld when funded hides in a multi-status "other" (20 affected: 11 unaware, 3 declined, 6 funded)', () => {
+  const rs = [...Array(11).fill(rec()), ...Array(3).fill(rec({ recovery_status: 'declined' })), ...Array(6).fill(rec({ recovery_status: 'funded' }))];
+  const se = row(rs) as ShownRow;
+  expect(se.otherStatusesN).toBe(9); expect(se.recoveryBreakdown).toEqual([{ status: 'unaware', n: 11 }]);
+  expect(se.recoveryReachGap).toBeNull(); expect(se.gapShares.recoveryReach).toBeNull();
 });
 test('hidden parish does not influence shown rows via normalisation maxima', () => {
   const base = [...Array(10).fill(rec()), ...Array(8).fill(rec({ parish: 'Portland' }))];
