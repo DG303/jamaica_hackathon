@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { getDb } from '@/lib/db';
 import { latestPublication } from '@/lib/publish';
 import { GAP_LABELS } from '@/lib/gaps';
 import PublishButton from './PublishButton';
+import ParishMap from './MapLoader';
 
 export const dynamic = 'force-dynamic';
 const SRC = 'Synthetic + live demo', PARTNER_SRC = 'Public info';
@@ -16,6 +18,7 @@ export default function MapPage() {
   const pub = latestPublication(getDb());
   if (!pub) return <main style={{ padding: 24 }}><h1>Deployment map</h1><p>Nothing published yet.</p><PublishButton /></main>;
   const w = pub.weights;
+  const geojson = JSON.parse(readFileSync('data/regions.geojson', 'utf8'));
   return (
     <main style={{ padding: 24, fontFamily: 'system-ui, sans-serif' }}>
       <h1>Deployment map</h1>
@@ -25,11 +28,11 @@ export default function MapPage() {
       </p>
       <p style={muted}>In production this publishes weekly, so no single message can be spotted.</p>
       <p title={SRC}>Total needs: {pub.islandTotal ?? `Not shown: fewer than ${pub.k}`}</p>
-      <section style={{ border: '1px solid #ccc', padding: 8, margin: '12px 0' }}>
+      <section title="DBJ policy (config), not set by AI" style={{ border: '1px solid #ccc', padding: 8, margin: '12px 0' }}>
         <b>DBJ policy, not set by AI</b>
         <div>Money needed {w.needValue} · Recovery not reaching {w.recoveryReach} · Few partner branches {w.partnerCoverage}</div>
       </section>
-      {/* MAP GOES HERE: Task 8 renders the parish map (from pub.parishes) above the table. */}
+      <ParishMap parishes={pub.parishes} geojson={geojson} />
       <table style={{ borderCollapse: 'collapse', width: '100%' }}>
         <thead><tr>{['Parish', 'Needs', 'Money asked', 'Priority score', 'Recovery not reaching',
           'Need per partner branch (proxy)', 'Partner branches', 'Top blockers', 'Sectors'].map(h => <th key={h} style={cell}>{h}</th>)}</tr></thead>

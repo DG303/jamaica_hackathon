@@ -6,3 +6,4 @@ data/app.db*
 .DS_Store
 next-env.d.ts
 *.tsbuildinfo
+AGENTS.md

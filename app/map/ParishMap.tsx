@@ -31,7 +31,8 @@ export default function ParishMap({ parishes, geojson }: { parishes: ParishRow[]
           <TileLayer attribution="&copy; OpenStreetMap" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" opacity={0.4} />
           <GeoJSON key={`${sel}|${parishes.map(p => p.shown ? p.score : 'x').join()}`} data={geojson}
             style={(f): PathOptions => { const n = f!.properties.parish as string;
-              return { fillColor: fill(n), fillOpacity: 0.85, color: n === sel ? '#000' : '#fff', weight: n === sel ? 3 : 1 }; }}
+              const pub = byName.get(n)?.shown; // unpublished (hidden or empty): same dashed outline as the legend swatch
+              return { fillColor: fill(n), fillOpacity: 0.85, color: n === sel ? '#000' : pub ? '#fff' : '#666', weight: n === sel ? 3 : 1, dashArray: pub ? undefined : '4 3' }; }}
             onEachFeature={(f, layer) => { layer.on('click', () => setSel(f.properties.parish));
               if (f.properties.parish === sel) (layer as L.Path).bringToFront(); }} />
         </MapContainer>
