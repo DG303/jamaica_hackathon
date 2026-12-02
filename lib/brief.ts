@@ -26,6 +26,7 @@ export function flatMetrics(pub: Publication): Record<string, number | string> {
     const put = (k: string, v: number | null) => { if (v != null) m[`${r.parish}.${k}`] = v; };
     put('n', r.n); put('valueJmd', r.valueJmd); put('score', r.score); put('branches', r.branches);
     put('affected', r.affected); put('recoveryReachGap', r.recoveryReachGap); put('needPerBranchJmd', r.needPerBranchJmd);
+    put('damageShare', r.damageShare);
     for (const [g, v] of Object.entries(r.gapShares)) put(`gapShares.${g}`, v);
   }
   return m;
@@ -44,8 +45,10 @@ export function validateBrief(b: Brief, metrics: Record<string, number | string>
 }
 
 const FIELD: Record<string, string> = { n: 'Needs', valueJmd: 'Money asked', score: 'Priority score', branches: 'Partner branches',
-  affected: 'Hit by Melissa', recoveryReachGap: 'Of those hit by Melissa, not yet funded', needPerBranchJmd: 'Need per partner branch (proxy)' };
-const WEIGHT: Record<string, string> = { needValue: 'Money needed', recoveryReach: 'Recovery not reaching', partnerCoverage: 'Few partner branches' };
+  affected: 'Hit by Melissa', recoveryReachGap: 'Of those hit by Melissa, not yet funded', needPerBranchJmd: 'Need per partner branch (proxy)',
+  damageShare: 'Shops destroyed (ECLAC)' };
+const WEIGHT: Record<string, string> = { needValue: 'Money needed', recoveryReach: 'Recovery not reaching', partnerCoverage: 'Few partner branches',
+  damage: 'Shops destroyed (ECLAC)' };
 
 // Plain-language chip label. Parish names contain dots ("St. Ann"), so match the known field suffixes.
 export function label(id: string): string {
@@ -60,7 +63,7 @@ export function label(id: string): string {
 // Display only, same rounding as the table: shares as whole %, J$ as J$X.XM / J$Xk, the rest as integers.
 export function fmt(id: string, v: number | string): string {
   if (typeof v !== 'number') return String(v);
-  if (/gapShares\.|recoveryReachGap$/.test(id)) return pct(v);
+  if (/gapShares\.|recoveryReachGap$|damageShare$/.test(id)) return pct(v);
   if (/Jmd$/.test(id)) return jmd(v);
   return String(Math.round(v));
 }

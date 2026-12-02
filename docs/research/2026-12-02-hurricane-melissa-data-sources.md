@@ -70,3 +70,25 @@ Caveats:
 - ECLAC commerce damage is shown per parish as public context. It also sets how often the invented owners are hurricane-hit, as a proxy.
 - The deployment gap still has to stay "needs DBJ data": no published source gives programme money by parish.
 - Partner branch counts are still illustrative: no source named M5's AFIs/MFIs. Next lookup: https://dbankjm.com/m5-recovery/
+
+## MapAction cross-check (added 2026-12-02)
+MapAction's Hurricane Melissa event page (https://maps.mapaction.org/event/2025-jam-001) has 59 datasets. All are map sheets (JPEG/PDF), not tables, and the licence is not stated, so nothing from them is stored in `data/`. One sheet has per-parish numbers we can check against: **MA013 v2, "Affected populations (by parish and observed wind speed category)"** (https://maps.mapaction.org/dataset/2025-jam-001-ma013-v2; NOAA-NHC winds, WorldPop population, 30 Oct 2025). Share of each parish's population under hurricane-force winds (119 km/h+):
+
+| Parish | Hurricane-force % (MapAction) | ECLAC commerce % destroyed |
+|---|---|---|
+| St. James | 100.0 | 14.9 |
+| Trelawny | 100.0 | 50.6 |
+| St. Elizabeth | 98.6 | 28.1 |
+| Westmoreland | 85.8 | 35.2 |
+| Hanover | 78.4 | 24.6 |
+| St. Ann | 75.9 | 17.5 |
+| Manchester | 35.1 | 14.2 |
+| St. Mary | 4.2 | 15.6 |
+| Clarendon | 3.7 | 8.8 |
+| Portland, St. Andrew, St. Catherine, St. Thomas, Kingston | 0.0 | 13.7, 4.1, 7.4, 1.2, 1.4 |
+
+- MapAction's top 7 parishes by hurricane-force exposure are exactly `melissaHit` in `data/config.json` (STATIN's list), which confirms that list.
+- Rank correlation (Spearman, 14 parishes): ECLAC % destroyed vs MapAction hurricane-force % = 0.87. The two sources agree.
+- Deployment priority score vs ECLAC, **within the 7 hit parishes**: before the change, -0.07 against % destroyed and **-0.90 against J$ damage** (the score ran opposite to damage: Hanover first, Westmoreland and St. Elizabeth last). After making the synthetic data follow ECLAC and adding `weights.damage`: +0.86 and +0.64. Across all 14 parishes, the new score vs MapAction = 0.89.
+- Outliers worth knowing: St. James had 100% hurricane-force winds but only 14.9% of shops destroyed; St. Mary had almost no hurricane-force wind but 15.6% destroyed (likely rain and flooding, which wind maps don't show).
+- Other MapAction sheets that could help later (images only): "Closest Western Union branch to each community in Hanover and St. Elizabeth" (partner reach), "Baseline Population by Parish", and the 3W (who, what, where) parish maps.

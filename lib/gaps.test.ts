@@ -115,3 +115,14 @@ test('valueJmd is rounded to J$1M', () => {
   const se = row(Array(5).fill(rec({ need_band: 'under_250k' }))) as ShownRow; // 5 x 150k = 750k
   expect(se.valueJmd).toBe(1_000_000); expect(se.needPerBranchJmd).toBe(500_000);
 });
+
+test('damage weight: higher ECLAC share destroyed raises score; no damage weight keeps the old score', () => {
+  const rs = [...Array(6).fill(rec({})), ...Array(6).fill(rec({ parish: 'Hanover' }))];
+  const W4 = { ...W, damage: 25 }, dmg = { 'St. Elizabeth': 0.28, Hanover: 0.14 };
+  const se = deriveMap(rs, BR, W4, 5, dmg).find(r => r.parish === 'St. Elizabeth') as ShownRow;
+  const ha = deriveMap(rs, BR, W4, 5, dmg).find(r => r.parish === 'Hanover') as ShownRow;
+  expect(se.score).toBeGreaterThan(ha.score);
+  expect(se.damageShare).toBe(0.28);
+  expect((deriveMap(rs, BR, W, 5, dmg).find(r => r.parish === 'St. Elizabeth') as ShownRow).score)
+    .toBe((deriveMap(rs, BR, W, 5).find(r => r.parish === 'St. Elizabeth') as ShownRow).score);
+});

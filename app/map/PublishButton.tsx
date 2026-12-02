@@ -7,7 +7,7 @@ export default function PublishButton() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
   return (
-    <><button disabled={busy} style={{ padding: '6px 14px', cursor: 'pointer' }} onClick={async () => {
+    <><button disabled={busy} className="btn btn-secondary" onClick={async () => {
       setBusy(true);
       try { const res = await fetch('/api/publish', { method: 'POST' }); setErr(!res.ok); if (res.ok) router.refresh(); } catch { setErr(true); }
       finally{ setBusy(false); }

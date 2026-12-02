@@ -69,3 +69,10 @@ test('every metric in a parish has a distinct label', () => {
   expect(new Set(ids.map(label)).size).toBe(ids.length);
   expect(label('Hanover.recoveryReachGap')).toBe('Hanover · Of those hit by Melissa, not yet funded');
 });
+
+test('damage share has a plain label and shows as a percentage', async () => {
+  const { label, fmt } = await import('./brief');
+  expect(label('Westmoreland.damageShare')).toBe('Westmoreland · Shops destroyed (ECLAC)');
+  expect(label('weights.damage')).toBe('DBJ weight · Shops destroyed (ECLAC)');
+  expect(fmt('Westmoreland.damageShare', 0.352)).toBe('35%');
+});

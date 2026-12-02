@@ -22,5 +22,5 @@ Not covered: branch-level parishes (no branch locator fetched; JN branches page 
 - Branch rows are a subset (not exhaustive) of the sources above. NCB PDF and jncb.com/Locations returned 404.
 
 ## Commerce damage per parish (added 2026-12-02)
-- `data/eclac-commerce-damage.json`: ECLAC/IDB/World Bank/PAHO, *Assessment of the Effects and Impacts of Hurricane Melissa in Jamaica* (2026), Table X-4. https://repositorio.cepal.org/server/api/core/bitstreams/b266a777-94e3-47df-ae95-6ab5d346f778/content. Public aggregate data, shown on /map as context. See docs/research/2026-12-02-hurricane-melissa-data-sources.md.
+- `data/eclac-commerce-damage.json`: ECLAC/IDB/World Bank/PAHO, *Assessment of the Effects and Impacts of Hurricane Melissa in Jamaica* (2026), Table X-4. https://repositorio.cepal.org/server/api/core/bitstreams/b266a777-94e3-47df-ae95-6ab5d346f778/content. Public aggregate data. Shown on /map as context; since 2026-12-02 also (a) the fourth part of the priority score (`weights.damage`, using % of commercial stock destroyed) and (b) the shape of the synthetic demo data (`lib/synthetic.ts`: report volume follows J$ damage, hit rate follows % destroyed). See docs/research/2026-12-02-hurricane-melissa-data-sources.md.
 - `melissaHit` in `data/config.json` = STATIN's 7 most-affected parishes (St. Ann added), https://statinja.gov.jm/hurricaneMelissa.aspx.

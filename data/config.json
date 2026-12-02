@@ -1,1 +1,1 @@
-{ "k": 5, "weights": { "needValue": 40, "recoveryReach": 40, "partnerCoverage": 20 }, "melissaHit": ["St. Elizabeth","Westmoreland","Hanover","St. James","Trelawny","St. Ann","Manchester"] }
+{ "k": 5, "weights": { "needValue": 30, "recoveryReach": 30, "partnerCoverage": 15, "damage": 25 }, "melissaHit": ["St. Elizabeth","Westmoreland","Hanover","St. James","Trelawny","St. Ann","Manchester"] }
