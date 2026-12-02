@@ -10,7 +10,7 @@ export const BriefSchema = z.object({
   paragraphs: z.array(z.object({ text: z.string(), metric_ids: z.array(z.string()).min(1) })).min(1).max(5),
 });
 export type Brief = z.infer<typeof BriefSchema>;
-export type BriefResult = { paragraphs: { text: string; metrics: { id: string; value: number | string }[] }[] } | { error: string };
+export type BriefResult = { paragraphs: { text: string; metrics: { id: string; value: string }[] }[] } | { error: string };
 
 // Shown rows and non-null values only: suppressed numbers never reach the model.
 export function flatMetrics(pub: Publication): Record<string, number | string> {
@@ -32,24 +32,35 @@ export function validateBrief(b: Brief, metrics: Record<string, number | string>
   for (const p of b.paragraphs) {
     if (!p.metric_ids.length) bad.push('paragraph without metric ids');
     for (const id of p.metric_ids) if (!(id in metrics)) bad.push(`unknown metric id: ${id}`);
-    if (/under[- ]?(used|utili[sz]ed)/i.test(p.text)) bad.push('says under-used');
+    if (/under[\s_‐-―-]*(us(e|ed|es|ing)|utili[sz])/i.test(p.text)) bad.push('says under-used');
   }
   return bad;
+}
+
+// Display only, same rounding as the table: shares as whole %, J$ as J$X.XM / J$Xk, the rest as integers.
+export function fmt(id: string, v: number | string): string {
+  if (typeof v !== 'number') return String(v);
+  if (/gapShares\.|recoveryReachGap$/.test(id)) return `${Math.round(v * 100)}%`;
+  if (/Jmd$/.test(id)) return v >= 1e6 ? `J$${(v / 1e6).toFixed(1)}M` : `J$${Math.round(v / 1e3)}k`;
+  return String(Math.round(v));
 }
 
 export async function generateBrief(pub: Publication): Promise<BriefResult> {
   const metrics = flatMetrics(pub), client = new Anthropic();
   const content = JSON.stringify({ metrics, levers: GAP_LEVERS, weights: pub.weights,
     note: 'Need per branch is a proxy: partner presence, not uptake. Uptake is unknown.' });
+  const messages: { role: 'user'; content: string }[] = [{ role: 'user', content }];
   for (let attempt = 0; attempt < 2; attempt++) {
     const res = await client.messages.parse({
-      model: 'claude-sonnet-5-5', max_tokens: 4000, system: BRIEF_SYSTEM,
-      messages: [{ role: 'user', content }],
+      model: 'claude-sonnet-5-5', max_tokens: 4000, system: BRIEF_SYSTEM, messages,
       output_config: { effort: 'medium', format: zodOutputFormat(BriefSchema) },
     });
     const b = res.stop_reason === 'refusal' ? null : res.parsed_output;
-    if (b && !validateBrief(b, metrics).length)
-      return { paragraphs: b.paragraphs.map(p => ({ text: p.text, metrics: p.metric_ids.map(id => ({ id, value: metrics[id] })) })) };
+    const problems = b ? validateBrief(b, metrics) : ['no usable output'];
+    if (b && !problems.length)
+      return { paragraphs: b.paragraphs.map(p => ({ text: p.text,
+        metrics: [...new Set(p.metric_ids)].map(id => ({ id, value: fmt(id, metrics[id]) })) })) };
+    messages.push({ role: 'user', content: `Your previous brief failed validation: ${problems.join('; ')}; fix and resend` });
   }
   return { error: 'brief failed validation' };
 }

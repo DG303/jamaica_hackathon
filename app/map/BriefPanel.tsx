@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 
-type Brief = { paragraphs: { text: string; metrics: { id: string; value: number | string }[] }[] };
+type Brief = { paragraphs: { text: string; metrics: { id: string; value: string }[] }[] };
 const chip: React.CSSProperties = { display: 'inline-block', background: '#eef', borderRadius: 8, padding: '1px 6px', margin: 2, fontSize: 12 };
 
 export default function BriefPanel() {
@@ -22,7 +22,7 @@ export default function BriefPanel() {
         <h2 style={{ fontSize: 16 }}>Deployment brief <span style={{ ...chip, background: '#ffe9a8' }}>Claude-written; advisory</span></h2>
         {brief.paragraphs.map((p, i) => (
           <div key={i}><p>{p.text}</p>
-            <div>{p.metrics.map(m => <span key={m.id} style={chip}>{m.id} → {String(m.value)}</span>)}</div></div>
+            <div>{p.metrics.map(m => <span key={m.id} style={chip}>{m.id} → {m.value}</span>)}</div></div>
         ))}
       </>}
     </section>
