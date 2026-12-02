@@ -8,7 +8,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // suppressHydrationWarning covers only this tag: browser extensions (e.g. UI.Vision/Kantu) add attributes to <html>.
+    <html lang="en" suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );
