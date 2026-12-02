@@ -12,8 +12,8 @@
 
 ## Global Constraints
 
-- Runs locally with `next dev` and a cloudflared/ngrok tunnel for Twilio. **No Vercel.** SQLite through Drizzle, file at `data/app.db` (gitignored; `npm run seed` rebuilds it). (0007)
-- Secrets live in `.env.local` only: `ANTHROPIC_API_KEY`, `TWILIO_AUTH_TOKEN`, `PUBLIC_URL`. Never commit them. (0007)
+- Runs locally with `next dev` and a cloudflared/ngrok tunnel for the WhatsApp webhook. **No Vercel.** SQLite through Drizzle, file at `data/app.db` (gitignored; `npm run seed` rebuilds it). (0007)
+- Secrets live in `.env.local` only: `ANTHROPIC_API_KEY`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_GRAPH_VERSION`. Never commit them. (0007)
 - **Zero PII.** No name, phone, TRN, email, address or community. The phone number is never written anywhere, not even hashed. Transcripts and voice notes are never persisted or logged. The need record has **no string-valued free-text field**: every field is an enum, a boolean or an enum array. Parish is the finest geography. (0006, 0009)
 - `recovery_status` ∈ `unaware | aware_not_applied | applied_waiting | declined | funded` (null iff `hurricane_impact = false`). `damage_category` ∈ `roof | equipment | stock | premises | income_loss | other`. (0003, 0006)
 - `recovery_reach_gap = count(affected ∧ recovery_status ≠ funded) / count(affected)`. (0003)
@@ -47,11 +47,11 @@ Assumed start 11:15. **Code freeze 15:15**, then rehearsal. Each slice is demoab
 | **13:00 Slice 1** | Marcia via `/intake` → record saved → Publish now → St. Elizabeth row changes in the table | | |
 | 13:00–14:00 | **T7** programme + partner reply | **T8** Leaflet choropleth | **N4** demo script + Marcia's exact lines |
 | **14:00 Slice 2** | Full demo steps 1–3 on a real map | | |
-| 14:00–15:00 | **T9** Twilio webhook + tunnel | **T10** deployment brief | **N4** slides |
+| 14:00–15:00 | **T9** WhatsApp Cloud API webhook + tunnel | **T10** deployment brief | **N4** slides |
 | **15:00 Slice 3** | Demo steps 1–4, WhatsApp live | | |
 | 15:15–15:45 | **T11** rehearsal (everyone) | | |
 
-**Cut order if behind at 14:30:** drop T9 first, because `/intake` covers it (0004). Then drop T8; the T6 table stays. Never cut suppression or the publish job.
+**Cut order if behind at 14:30:** drop T9 first (or if Meta app setup isn't done by 14:30), because `/intake` covers it (0004). Then drop T8; the T6 table stays. Never cut suppression or the publish job.
 
 ---
 
@@ -70,12 +70,12 @@ lib/publish.ts            publish(db), latestPublication(db)
 lib/prompts.ts            INTAKE_SYSTEM, CONSENT_MESSAGE, APOLOGY, BRIEF_SYSTEM (non-dev edits copy)
 lib/intake.ts             handleMessage(sessionKey, text) — in-memory sessions + Claude turn + save
 lib/programmes.ts         matchProgrammes, nearestPartner, closingMessage
-lib/twilio.ts             validTwilioSignature, twiml
+lib/whatsapp.ts           validMetaSignature, extractTextMessages, sendWhatsAppText
 lib/brief.ts              generateBrief(pub), flatMetrics(pub), validateBrief
 scripts/seed.ts           wipe needs, insert synthetic, publish once
 app/intake/page.tsx       WhatsApp-style chat (client)
 app/api/intake/route.ts   POST {sessionId, text} → {reply, done}
-app/api/whatsapp/route.ts Twilio webhook → TwiML
+app/api/whatsapp/route.ts Meta webhook: GET verify, POST → reply via Graph API
 app/api/publish/route.ts  POST → publish()
 app/api/brief/route.ts    POST → generateBrief(latest)
 app/map/page.tsx          server: latest publication → table + map + brief panel
@@ -256,7 +256,7 @@ test('session idle >30 min is dropped, no partial record', async () => {        
 
 ---
 
-### Task 4: `/intake` chat page (Dev A) — **fallback channel, built before Twilio**
+### Task 4: `/intake` chat page (Dev A) — **fallback channel, built before the WhatsApp webhook**
 
 **Files:** Create `app/api/intake/route.ts`, `app/intake/page.tsx`
 
@@ -363,22 +363,33 @@ test('publishing twice with no new records gives identical figures', () => { /* 
 
 ---
 
-### Task 9: Twilio WhatsApp webhook (Dev A)
+### Task 9: WhatsApp Cloud API webhook (Dev A)
 
-**Files:** Create `lib/twilio.ts`, `lib/twilio.test.ts`, `app/api/whatsapp/route.ts`
+Meta WhatsApp Cloud API with the developer **test number** (team ruling 2026-12-02: no Twilio; ADR 0004 amended). No SDK. Use `fetch` to the Graph API.
+
+**Files:** Create `lib/whatsapp.ts`, `lib/whatsapp.test.ts`, `app/api/whatsapp/route.ts`
 
 **Interfaces:**
 - Consumes: `handleMessage` (T3, T7).
+- Env (`.env.local`): `WHATSAPP_TOKEN` (access token), `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` (any string we choose), `WHATSAPP_GRAPH_VERSION` (copy the version shown in the Meta app dashboard, e.g. `v23.0`).
 - Produces:
-  - `validTwilioSignature(authToken: string, url: string, params: Record<string,string>, signature: string): boolean`: HMAC-SHA1 over `url + sorted(key+value…)`, base64, compared with `crypto.timingSafeEqual` (lengths checked first). Uses node `crypto`, so there is no `twilio` dependency.
-  - `twiml(text: string): string`: `<?xml…><Response><Message>${xmlEscaped}</Message></Response>`.
-  - `POST /api/whatsapp`: parses the form body and validates against `${PUBLIC_URL}/api/whatsapp`. An invalid signature gets **403** and no Claude call. If `NumMedia > 0` and there is no Body, it replies "Voice notes aren't supported yet — please type your message." (0004: transcription only if time allows; we skip it). Otherwise it calls `handleMessage(From, Body)` and returns `twiml(reply)` with `Content-Type: text/xml`.
-- `From` is used **only** as the in-memory session key and is never logged or stored. The Messaging webhook has no conversation SID, so this is the closest match to 0006's "keyed by conversation SID, discarded once saved". Tell the team in the PR.
+  - `validMetaSignature(appSecret: string, rawBody: string, header: string | null): boolean`. The header has the form `sha256=<hex>`. Compute HMAC-SHA256 over the **raw** body bytes and compare with `crypto.timingSafeEqual`, checking lengths first.
+  - `extractTextMessages(payload: unknown): { from: string; text: string | null; id: string }[]`. Walks `entry[].changes[].value.messages[]`. `text` is `msg.text.body` for `type === 'text'`, otherwise `null`. Status-only payloads give `[]`.
+  - `sendWhatsAppText(to: string, body: string): Promise<void>`. POSTs to `https://graph.facebook.com/${WHATSAPP_GRAPH_VERSION}/${WHATSAPP_PHONE_NUMBER_ID}/messages` with `Authorization: Bearer ${WHATSAPP_TOKEN}` and the body `{ messaging_product:'whatsapp', to, type:'text', text:{ body } }`. A non-2xx response logs the status only, never the body or the number.
+  - `GET /api/whatsapp`: if `hub.mode === 'subscribe'` and `hub.verify_token === WHATSAPP_VERIFY_TOKEN`, return `hub.challenge` as text/plain with status 200. Otherwise return 403.
+  - `POST /api/whatsapp`: read `await req.text()`. A bad signature gets **403** and no Claude call. Otherwise, for each extracted message, start the reply without awaiting it: a non-text message (e.g. a voice note) gets "Voice notes aren't supported yet — please type your message."; text goes to `handleMessage(from, text)` and then `sendWhatsAppText(from, reply)`. Return 200 immediately; Meta retries slow webhooks. `// ponytail: fire-and-forget is fine on a long-lived local next dev; needs a queue on serverless.`
+  - Deduplicate on message `id` with an in-memory `Set` (Meta redelivers).
+- `from` is used **only** as the in-memory session key and as the reply address. It is never logged or stored (0006).
 
-- [ ] **Step 1: Failing tests.** A signature computed from a known token, URL and params validates. A tampered param fails. `twiml('a<b & "c"')` is escaped. A route given a bad signature returns 403 and `handleMessage` is not called.
+- [ ] **Step 1: Failing tests.** A signature computed with a known secret over a raw body validates. A one-byte change to the body fails, as do a missing header and a header without the `sha256=` prefix. `extractTextMessages` handles a sample text payload, a voice-note payload (text null) and a status-only payload (`[]`). `GET` with the right verify token echoes the challenge, and with a wrong token returns 403. `POST` with a bad signature returns 403 and `handleMessage` is not called. A duplicate message id is handled once. Mock `fetch` and `handleMessage`.
 - [ ] **Step 2–4:** FAIL → implement → PASS.
-- [ ] **Step 5: Manual.** Run `cloudflared tunnel --url http://localhost:3000` (or `ngrok http 3000`). Set `PUBLIC_URL` and point the Twilio Sandbox "When a message comes in" at `${PUBLIC_URL}/api/whatsapp`. Send Marcia's lines from a phone that has joined the sandbox. Expected: replies arrive, one row is saved, and `grep -ri "+1\|+876" data/ .next/` finds nothing.
-- [ ] **Step 6: Commit** `git commit -am "feat: Twilio WhatsApp webhook with signature validation"`
+- [ ] **Step 5: Manual (the human does the Meta dashboard setup).**
+  - Meta for Developers: create a Business app, add WhatsApp, and note the test number's phone-number ID and the temporary token. Add the demo phone as a recipient. Copy the app secret.
+  - Run `cloudflared tunnel --url http://localhost:3000`.
+  - In WhatsApp → Configuration, set the callback URL to `<tunnel>/api/whatsapp` with our verify token, and subscribe to `messages`.
+  - Send Marcia's lines from the demo phone. Expected: replies arrive and one row is saved.
+  - `grep -rE "\+?1?876[0-9]{7}" data/ .next/` finds nothing.
+- [ ] **Step 6: Commit** `git commit -am "feat: WhatsApp Cloud API webhook with signature validation"`
 
 ---
 

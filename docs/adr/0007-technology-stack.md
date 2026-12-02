@@ -9,16 +9,16 @@ Status: Accepted
 ## Decision
 - **App:** Next.js (App Router) + TypeScript, single repo, three routes:
   - `/intake` — WhatsApp-style chat (fallback channel)
-  - `/api/whatsapp` — Twilio webhook
+  - `/api/whatsapp` — WhatsApp Cloud API webhook (Twilio dropped, see ADR 0004 amendment)
   - `/map` — DBJ deployment map + deployment brief
 - **AI:** Claude API (`claude-sonnet-5-5` for conversation and need-record extraction via tool use / JSON schema; `claude-haiku-5-5` for cheap batch tagging of synthetic records).
 - **Map:** Leaflet + parish GeoJSON choropleth; Recharts for side panels.
 - **Data:** SQLite via Drizzle (file in repo for the demo); Postgres when deployed for real.
-- **Hosting (amended, see below):** the demo runs locally (`next dev` on a team laptop), with a cloudflared/ngrok tunnel for the Twilio webhook. Production hosting is deferred (data residency question for DBJ).
+- **Hosting (amended, see below):** the demo runs locally (`next dev` on a team laptop), with a cloudflared/ngrok tunnel for the WhatsApp webhook. Production hosting is deferred (data residency question for DBJ).
 - **Secrets:** `.env.local` only; never committed.
 
 Work split for a mixed team:
-- Dev A: intake handler + Claude extraction + Twilio.
+- Dev A: intake handler + Claude extraction + WhatsApp Cloud API webhook.
 - Dev B: map, metrics, deployment brief.
 - Non-dev: programme catalogue JSON, synthetic personas, demo script and slides, conversation copy in English/Patois.
 

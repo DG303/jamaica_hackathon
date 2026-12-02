@@ -8,7 +8,7 @@ Goal: a non-commercial product live in market in 2027; today's goal is a working
 | 0001 | Record architecture decisions                                | Accepted |
 | 0002 | Product scope: DBJ Deployment Map                            | Accepted |
 | 0003 | Gap taxonomy and metrics                                     | Accepted |
-| 0004 | Intake channel: WhatsApp                                     | Proposed |
+| 0004 | Intake channel: WhatsApp (amended: Cloud API, no Twilio)     | Proposed |
 | 0005 | Data sources                                                 | Accepted |
 | 0006 | Privacy and personal data                                    | Accepted |
 | 0007 | Technology stack                                             | Accepted |

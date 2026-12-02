@@ -46,7 +46,7 @@
 <p class="lead"><b>The question:</b> If we tag every WhatsApp need record with the gap types in ADR 0003, add them up by parish
 (ADR 0009) and hide any count under 5 (ADR 0006), will the map tell DBJ something true and useful? Or does it hide, distort or
 leak things? Click the buttons to add business owners and watch the parish table change.
-<br><span class="muted">All people are invented. Partner branch counts, programme reach and Hurricane Melissa damage are illustrative. Nothing here has been confirmed by DBJ.</span></p>
+<br><span class="muted">All people are invented. The 7 most-affected parishes are from STATIN (preliminary). Partner branch counts and programme reach are illustrative. Nothing here has been confirmed by DBJ.</span></p>
 
 <section>
   <h2>Walkthroughs</h2>
@@ -101,8 +101,9 @@ const Model = (() => {
     'St. James','Hanover','Westmoreland','St. Elizabeth','Manchester','Clarendon','St. Catherine'];
   const SECTORS = ['Food & bakery','Farming & fishing','Shop & retail','Tourism','Transport','Trades & services'];
   const DOCS = ['TRN','Tax compliance certificate','Business registration','Bookkeeping records'];
-  // Illustrative only: these parishes are treated as hardest hit by Hurricane Melissa.
-  const MELISSA_HIT = ['St. Elizabeth','Westmoreland','Hanover','St. James','Trelawny','Manchester'];
+  // STATIN "parishes most affected by Hurricane Melissa" (preliminary), statinja.gov.jm/hurricaneMelissa.aspx.
+  // The same 7 are the only parishes eligible for MIIC's MSME Restoration Grant.
+  const MELISSA_HIT = ['St. Elizabeth','Westmoreland','Hanover','St. James','Trelawny','St. Ann','Manchester'];
   // Illustrative only: DBJ partner bank/MFI branches per parish.
   const PARTNER_BRANCHES = { 'Kingston':9,'St. Andrew':12,'St. Thomas':0,'Portland':1,'St. Mary':2,'St. Ann':3,'Trelawny':1,
     'St. James':5,'Hanover':1,'Westmoreland':2,'St. Elizabeth':2,'Manchester':4,'Clarendon':4,'St. Catherine':8 };
@@ -352,7 +353,7 @@ const SCENARIOS = [
     steps: [
       { label: 'Add 200 invented owners', acts: [{ type: 'reset' }, { type: 'synthetic', count: 200 }], note: 'Note the order of the top parishes.' },
       { label: 'Policy: “follow the hurricane”', acts: [{ type: 'setWeights', weights: { needValue: 10, recoveryReach: 80, partnerCoverage: 10 } }],
-        note: '<b>Surprise:</b> the top of the list is St. Thomas, Portland, Clarendon, places Melissa barely touched. Portland had 1 affected owner who hadn’t heard of recovery funds, so it scores 100%, while St. Elizabeth (15 affected) scores 73%. The ratio ignores how many people it is based on. Fix before the demo: multiply by the number affected, or set a minimum count.' },
+        note: '<b>Surprise:</b> the top of the list is St. Thomas, Portland, Clarendon, places Melissa barely touched. They each had only 1 or 2 owners hit by Melissa, none of whom had heard of recovery funds, so they score 100% (compare the “of N” next to each figure). The Melissa parishes, with 11–19 affected owners each, rank below them. The ratio ignores how many people it is based on. Fix before the demo: multiply by the number affected, or set a minimum count.' },
       { label: 'Policy: “follow the money”', acts: [{ type: 'setWeights', weights: { needValue: 80, recoveryReach: 10, partnerCoverage: 10 } }],
         note: 'Now the Melissa parishes lead, but only because they have the most records. “Money needed” rewards volume, and in real life volume will follow wherever the WhatsApp number was advertised. Someone at DBJ has to own this choice.' },
     ] },
