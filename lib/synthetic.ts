@@ -1,23 +1,26 @@
 import { PARISHES, SECTORS, DOCS, RECOVERY_STATUS, DAMAGE, OWNER_CATEGORY, type NeedRecord } from './schema';
 import { rng } from './gaps';
+import config from '../data/config.json';
 
-const STATUS_W = [0.35, 0.25, 0.15, 0.15, 0.10]; // unaware, aware_not_applied, applied_waiting, declined, funded
-const K = 5;
+const STATUS_W: Record<(typeof RECOVERY_STATUS)[number], number> =
+  { unaware: 0.35, aware_not_applied: 0.25, applied_waiting: 0.15, declined: 0.15, funded: 0.10 };
 
 function band(jmd: number): NeedRecord['need_band'] {
   return jmd < 250_000 ? 'under_250k' : jmd < 1_000_000 ? '250k_1m' : jmd < 5_000_000 ? '1m_5m' : jmd < 30_000_000 ? '5m_30m' : 'over_30m';
 }
 
-export function synthetic(seed: number, count: number, melissaHit: string[]): NeedRecord[] {
+export function synthetic(seed: number, count: number, melissaHit: string[], k: number = config.k): NeedRecord[] {
+  const bad = melissaHit.filter(p => !(PARISHES as readonly string[]).includes(p));
+  if (bad.length) throw new Error(`unknown parish: ${bad.join(', ')}`);
   const r = rng(seed), pick = <T,>(a: readonly T[]): T => a[Math.floor(r() * a.length)];
   const weighted = PARISHES.flatMap(p => melissaHit.includes(p) ? [p, p, p] : [p]);
   const make = (parish: NeedRecord['parish'], sector: NeedRecord['sector']): NeedRecord => {
     const hit = r() < (melissaHit.includes(parish) ? 0.7 : 0.1);
     let recovery_status: NeedRecord['recovery_status'] = null;
     if (hit) {
-      let x = r(), i = 0;
-      while (i < 4 && x >= STATUS_W[i]) x -= STATUS_W[i++];
-      recovery_status = RECOVERY_STATUS[i];
+      let x = r();
+      recovery_status = RECOVERY_STATUS[RECOVERY_STATUS.length - 1];
+      for (const st of RECOVERY_STATUS) { if (x < STATUS_W[st]) { recovery_status = st; break; } x -= STATUS_W[st]; }
     }
     const aware = recovery_status !== null && recovery_status !== 'unaware';
     return {
@@ -32,12 +35,12 @@ export function synthetic(seed: number, count: number, melissaHit: string[]): Ne
     };
   };
   const out = Array.from({ length: count }, () => make(pick(weighted), pick(SECTORS)));
-  // Floor (ADR 0006): each hit parish x (top-2 sectors + Food & bakery) has >= K records.
+  // Floor (ADR 0006): each hit parish x (top-2 sectors + Food & bakery) has (>= k) records.
   for (const p of melissaHit as NeedRecord['parish'][]) {
     const n = (s: string) => out.filter(x => x.parish === p && x.sector === s).length;
     const top2 = [...SECTORS].sort((a, b) => n(b) - n(a)).slice(0, 2);
     for (const s of new Set([...top2, 'Food & bakery' as const]))
-      while (n(s) < K) out.push(make(p, s));
+      while (n(s) < k) out.push(make(p, s));
   }
   return out;
 }
