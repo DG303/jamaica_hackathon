@@ -46,7 +46,7 @@
 <p class="lead"><b>The question:</b> If we tag every WhatsApp need record with the gap types in ADR 0003, add them up by parish
 (ADR 0009) and hide any count under 5 (ADR 0006), will the map tell DBJ something true and useful? Or does it hide, distort or
 leak things? Click the buttons to add business owners and watch the parish table change.
-<br><span class="muted">All people are invented. The 7 most-affected parishes are from STATIN (preliminary). Partner branch counts and programme reach are illustrative. Nothing here has been confirmed by DBJ.</span></p>
+<br><span class="muted">All people are invented. Real: STATIN’s 7 most-affected parishes and ECLAC’s business damage per parish (hover for sources). Illustrative: partner branch counts and programme reach. Nothing here has been confirmed by DBJ.</span></p>
 
 <section>
   <h2>Walkthroughs</h2>
@@ -104,6 +104,12 @@ const Model = (() => {
   // STATIN "parishes most affected by Hurricane Melissa" (preliminary), statinja.gov.jm/hurricaneMelissa.aspx.
   // The same 7 are the only parishes eligible for MIIC's MSME Restoration Grant.
   const MELISSA_HIT = ['St. Elizabeth','Westmoreland','Hanover','St. James','Trelawny','St. Ann','Manchester'];
+  // ECLAC/IDB/World Bank/PAHO damage & loss assessment (2026), Table X-4: commerce damage per parish,
+  // [J$ thousands, % of the parish's commercial stock destroyed]. Public, aggregate, no personal data.
+  const COMMERCE_DAMAGE = { 'Westmoreland':[12917490,35.2],'St. Elizabeth':[9262582,28.1],'St. James':[7661823,14.9],
+    'Trelawny':[7088130,50.6],'Manchester':[5965203,14.2],'St. Andrew':[2776086,4.1],'St. Catherine':[2608170,7.4],
+    'St. Ann':[1857139,17.5],'Hanover':[1644616,24.6],'Clarendon':[1481644,8.8],'Portland':[1326154,13.7],
+    'St. Mary':[799271,15.6],'Kingston':[297106,1.4],'St. Thomas':[147262,1.2] };
   // Illustrative only: DBJ partner bank/MFI branches per parish.
   const PARTNER_BRANCHES = { 'Kingston':9,'St. Andrew':12,'St. Thomas':0,'Portland':1,'St. Mary':2,'St. Ann':3,'Trelawny':1,
     'St. James':5,'Hanover':1,'Westmoreland':2,'St. Elizabeth':2,'Manchester':4,'Clarendon':4,'St. Catherine':8 };
@@ -152,7 +158,8 @@ const Model = (() => {
     const weighted = PARISHES.flatMap(p => MELISSA_HIT.includes(p) ? [p, p, p] : [p]);
     return Array.from({ length: count }, () => {
       const parish = pick(weighted);
-      const hurricaneImpact = r() < (MELISSA_HIT.includes(parish) ? 0.7 : 0.1);
+      // ponytail: proxy. % of commercial stock destroyed (ECLAC) stands in for % of owners hit; swap for real intake data.
+      const hurricaneImpact = r() < Math.min(0.9, COMMERCE_DAMAGE[parish][1] / 50);
       const awareOfRecovery = hurricaneImpact && r() < 0.3;
       return { synthetic: true, parish, sector: pick(SECTORS),
         amountJmd: Math.round(200000 * Math.pow(25, r()) / 10000) * 10000,
@@ -240,14 +247,15 @@ const Model = (() => {
     const hiddenParishes = suppress(rows.map(r => ({ key: r.parish, n: r.n })), k);
 
     return rows.map(r => {
-      if (!r.n || hiddenParishes.has(r.parish)) return { parish: r.parish, branches: r.branches, shown: false }; // no numbers leave the module
+      const commerceDamage = COMMERCE_DAMAGE[r.parish]; // public context, fine to show even when need counts are hidden
+      if (!r.n || hiddenParishes.has(r.parish)) return { parish: r.parish, branches: r.branches, commerceDamage, shown: false }; // no need numbers leave the module
       const needValueNorm = r.valueJmd / maxValue;
       const partnerCoverageGap = !r.n ? 0 : r.branches === 0 ? 1 : (r.n / r.branches) / maxPerBranch;
       const score = !r.n || !wSum ? null : Math.round(100 * (w.needValue * needValueNorm
         + w.recoveryReach * (r.recoveryReachGap ?? 0) + w.partnerCoverage * partnerCoverageGap) / wSum);
       const hiddenSectors = suppress(r.sectors.map(s => ({ key: s.sector, n: s.n })), k);
       const topBlockers = RECORD_GAPS.filter(g => r.gapShares[g] > 0).sort((a, b) => r.gapShares[b] - r.gapShares[a]).slice(0, 3);
-      return { ...r, shown: true, needValueNorm, partnerCoverageGap, score, topBlockers,
+      return { ...r, shown: true, commerceDamage, needValueNorm, partnerCoverageGap, score, topBlockers,
         sectors: r.sectors.filter(s => !hiddenSectors.has(s.sector)),
         otherSectorsN: r.sectors.filter(s => hiddenSectors.has(s.sector)).reduce((t, s) => t + s.n, 0) };
     }).sort((a, b) => b.shown - a.shown || (a.shown ? (b.score ?? 0) - (a.score ?? 0) : 0) || a.parish.localeCompare(b.parish));
@@ -264,6 +272,7 @@ let state = M.initialState(), lastChanges = null;
 const $ = id => document.getElementById(id);
 const pct = x => x == null ? '—' : Math.round(x * 100) + '%';
 const jmd = v => 'J$' + (v / 1e6).toFixed(1) + 'M';
+const dmg = d => `<span title="Commerce damage, ECLAC 2026 Table X-4 (public data)">J$${(d[0] / 1e6).toFixed(1)}bn · ${d[1]}% of shops</span>`;
 const bar = x => `<span class="bar"><i style="width:${Math.round((x ?? 0) * 100)}%"></i></span>`;
 
 function dispatch(...actions) {
@@ -307,16 +316,16 @@ function renderMap() {
   $('map').innerHTML = `<tr><th>Parish</th><th>Needs</th><th>Money asked</th><th title="Weighted blend; weights are DBJ policy">Priority score</th>
     <th title="Of owners hit by Melissa, share who haven't heard of recovery funds">Recovery not reaching</th>
     <th title="Money asked minus money already lent here">Deployment gap</th><th title="Needs per partner branch, compared with other parishes">Few partner branches</th>
-    <th>Top blockers</th><th>Sectors</th></tr>` + rows.map(r => {
+    <th>Top blockers</th><th>Sectors</th><th title="ECLAC/IDB/World Bank/PAHO, Assessment of the Effects and Impacts of Hurricane Melissa in Jamaica (2026), Table X-4">Business damage (ECLAC)</th></tr>` + rows.map(r => {
     const cls = (r.shown ? '' : 'hidden') + (changed.has(r.parish) ? ' changed' : '');
-    if (!r.shown) return `<tr class="${cls}"><td>${r.parish}</td><td colspan="8">Not shown: too few needs to show safely, or held back so a smaller parish can’t be worked out · ${r.branches} partner branches</td></tr>`;
+    if (!r.shown) return `<tr class="${cls}"><td>${r.parish}</td><td colspan="8">Not shown: too few needs to show safely, or held back so a smaller parish can’t be worked out · ${r.branches} partner branches</td><td>${dmg(r.commerceDamage)}</td></tr>`;
     return `<tr class="${cls}"><td><b>${r.parish}</b></td><td>${r.n}</td><td>${jmd(r.valueJmd)}</td>
       <td>${r.score == null ? '—' : bar(r.score / 100) + r.score}</td>
       <td>${r.recoveryReachGap == null ? '<span class="muted">n/a (no one hit by Melissa)</span>' : bar(r.recoveryReachGap) + pct(r.recoveryReachGap) + ` <span class="muted">of ${r.affected}</span>`}</td>
       <td>${r.deploymentGap == null ? '<span class="muted">needs DBJ data</span>' : bar(r.deploymentGap) + pct(r.deploymentGap)}</td>
       <td>${bar(r.partnerCoverageGap)}${pct(r.partnerCoverageGap)} <span class="muted">${r.branches} branch${r.branches === 1 ? '' : 'es'}</span></td>
       <td>${r.topBlockers.map(g => `<span class="chip">${M.GAP_LABELS[g]} ${pct(r.gapShares[g])}</span>`).join('')}</td>
-      <td>${r.sectors.map(s => `<span class="chip">${s.sector}: ${s.n}</span>`).join('')}${r.otherSectorsN ? `<span class="chip off">Other sectors combined: ${r.otherSectorsN}</span>` : ''}</td></tr>`;
+      <td>${r.sectors.map(s => `<span class="chip">${s.sector}: ${s.n}</span>`).join('')}${r.otherSectorsN ? `<span class="chip off">Other sectors combined: ${r.otherSectorsN}</span>` : ''}</td><td>${dmg(r.commerceDamage)}</td></tr>`;
   }).join('');
 }
 
@@ -353,7 +362,7 @@ const SCENARIOS = [
     steps: [
       { label: 'Add 200 invented owners', acts: [{ type: 'reset' }, { type: 'synthetic', count: 200 }], note: 'Note the order of the top parishes.' },
       { label: 'Policy: “follow the hurricane”', acts: [{ type: 'setWeights', weights: { needValue: 10, recoveryReach: 80, partnerCoverage: 10 } }],
-        note: '<b>Surprise:</b> the top of the list is St. Thomas, Portland, Clarendon, places Melissa barely touched. They each had only 1 or 2 owners hit by Melissa, none of whom had heard of recovery funds, so they score 100% (compare the “of N” next to each figure). The Melissa parishes, with 11–19 affected owners each, rank below them. The ratio ignores how many people it is based on. Fix before the demo: multiply by the number affected, or set a minimum count.' },
+        note: '<b>Surprise:</b> St. Mary and St. Ann, each with only 3 owners hit by Melissa, all unaware of recovery funds, score 100% on recovery and rank above Trelawny, where 26 owners were hit (compare the “of N” beside each figure). The ratio ignores how many people it is based on. Fix before the demo: multiply by the number affected, or set a minimum count.' },
       { label: 'Policy: “follow the money”', acts: [{ type: 'setWeights', weights: { needValue: 80, recoveryReach: 10, partnerCoverage: 10 } }],
         note: 'Now the Melissa parishes lead, but only because they have the most records. “Money needed” rewards volume, and in real life volume will follow wherever the WhatsApp number was advertised. Someone at DBJ has to own this choice.' },
     ] },
