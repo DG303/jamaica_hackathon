@@ -20,3 +20,7 @@ Not covered: branch-level parishes (no branch locator fetched; JN branches page 
 - https://jm.scotiabank.com/about-scotiabank/connect-with-scotiabank/branch-locations.html — Scotiabank branch list; its "Kingston" labels for Half Way Tree/Liguanea/New Kingston mapped to St. Andrew by geography.
 - https://www.jamaicaobserver.com/business/ready-to-roll-mfis-dbj-now-offering-entertainment-loans-with-refreshed-terms/ — MFI names (no MFI branch rows added; no branch list fetched).
 - Branch rows are a subset (not exhaustive) of the sources above. NCB PDF and jncb.com/Locations returned 404.
+
+## Commerce damage per parish (added 2026-12-02)
+- `data/eclac-commerce-damage.json`: ECLAC/IDB/World Bank/PAHO, *Assessment of the Effects and Impacts of Hurricane Melissa in Jamaica* (2026), Table X-4. https://repositorio.cepal.org/server/api/core/bitstreams/b266a777-94e3-47df-ae95-6ab5d346f778/content. Public aggregate data, shown on /map as context. See docs/research/2026-12-02-hurricane-melissa-data-sources.md.
+- `melissaHit` in `data/config.json` = STATIN's 7 most-affected parishes (St. Ann added), https://statinja.gov.jm/hurricaneMelissa.aspx.

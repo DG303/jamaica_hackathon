@@ -9,6 +9,7 @@ import BriefPanel from './BriefPanel';
 
 export const dynamic = 'force-dynamic';
 const SRC = 'Synthetic + live demo', PARTNER_SRC = 'Public info';
+const ECLAC_SRC = 'ECLAC/IDB/World Bank/PAHO damage assessment 2026, Table X-4 (public data)';
 const cell: React.CSSProperties = { padding: '6px 8px', borderBottom: '1px solid #ddd', textAlign: 'left', verticalAlign: 'top' };
 const chip: React.CSSProperties = { display: 'inline-block', background: '#eef', borderRadius: 8, padding: '1px 6px', margin: 2, fontSize: 12 };
 const muted: React.CSSProperties = { color: '#777' };
@@ -19,6 +20,9 @@ export default function MapPage() {
   if (!pub) return <main style={{ padding: 24 }}><h1>Deployment map</h1><p>Nothing published yet.</p><PublishButton /></main>;
   const w = pub.weights;
   const geojson = JSON.parse(readFileSync('data/regions.geojson', 'utf8'));
+  // Public aggregate context (no personal data), so it shows even for parishes whose need counts are hidden.
+  const eclac: Record<string, [number, number]> = JSON.parse(readFileSync('data/eclac-commerce-damage.json', 'utf8')).parishes;
+  const dmg = (p: string) => eclac[p] ? <td style={cell} title={ECLAC_SRC}>J${(eclac[p][0] / 1e6).toFixed(1)}bn <span style={muted}>· {eclac[p][1]}% of shops</span></td> : <td style={cell} />;
   return (
     <main style={{ padding: 24, fontFamily: 'system-ui, sans-serif' }}>
       <h1>Deployment map</h1>
@@ -34,14 +38,15 @@ export default function MapPage() {
       </section>
       <ParishMap parishes={pub.parishes} geojson={geojson} />
       <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <thead><tr>{['Parish', 'Needs', 'Money asked', 'Priority score', 'Recovery not reaching',
+        <thead><tr>{['Parish', 'Commerce damage (ECLAC, public)', 'Needs', 'Money asked', 'Priority score', 'Recovery not reaching',
           'Need per partner branch (proxy)', 'Partner branches', 'Top blockers', 'Sectors'].map(h => <th key={h} style={cell}>{h}</th>)}</tr></thead>
         <tbody>{pub.parishes.map(r => !r.shown ? (
-          <tr key={r.parish} style={muted}><td style={cell}>{r.parish}</td>
-            <td style={cell} colSpan={8}>{`Not shown: fewer than ${pub.k}, or held back so a smaller count can't be worked out`}</td></tr>
+          <tr key={r.parish}><td style={{ ...cell, ...muted }}>{r.parish}</td>{dmg(r.parish)}
+            <td style={{ ...cell, ...muted }} colSpan={8}>{`Not shown: fewer than ${pub.k}, or held back so a smaller count can't be worked out`}</td></tr>
         ) : (
           <tr key={r.parish}>
             <td style={cell}><b>{r.parish}</b></td>
+            {dmg(r.parish)}
             <td style={cell} title={SRC}>{r.n}</td>
             <td style={cell} title={SRC}>{jmd(r.valueJmd)}</td>
             <td style={cell} title={SRC}>{r.score}</td>

@@ -1,0 +1,12 @@
+{
+  "source": "ECLAC/IDB/World Bank/PAHO, Assessment of the Effects and Impacts of Hurricane Melissa in Jamaica (2026), Table X-4",
+  "url": "https://repositorio.cepal.org/server/api/core/bitstreams/b266a777-94e3-47df-ae95-6ab5d346f778/content",
+  "unit": "[commerce damage in J$ thousands, % of the parish's commercial stock destroyed]",
+  "parishes": {
+    "Westmoreland": [12917490, 35.2], "St. Elizabeth": [9262582, 28.1], "St. James": [7661823, 14.9],
+    "Trelawny": [7088130, 50.6], "Manchester": [5965203, 14.2], "St. Andrew": [2776086, 4.1],
+    "St. Catherine": [2608170, 7.4], "St. Ann": [1857139, 17.5], "Hanover": [1644616, 24.6],
+    "Clarendon": [1481644, 8.8], "Portland": [1326154, 13.7], "St. Mary": [799271, 15.6],
+    "Kingston": [297106, 1.4], "St. Thomas": [147262, 1.2]
+  }
+}
