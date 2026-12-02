@@ -41,7 +41,7 @@ export default function Intake() {
       <header style={{ background: '#075e54', color: '#fff', padding: '14px 16px', fontWeight: 600 }}>DBJ Help</header>
       <main aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
         {msgs.map((m, i) => (
-          <div key={i} style={{ alignSelf: m.from === 'me' ? 'flex-end' : 'flex-start', background: m.from === 'me' ? '#dcf8c6' : '#fff', color: '#111', padding: '8px 12px', borderRadius: 8, maxWidth: '80%', whiteSpace: 'pre-wrap' }}>{m.text}</div>
+          <div key={i} style={{ alignSelf: m.from === 'me' ? 'flex-end' : 'flex-start', background: m.from === 'me' ? '#dcf8c6' : '#fff', color: '#111', padding: '8px 12px', borderRadius: 8, maxWidth: '80%', whiteSpace: 'pre-wrap' }}>{linkify(m.text)}</div>
         ))}
         {busy && <div style={{ alignSelf: 'flex-start', color: '#666' }}>typing…</div>}
         <div ref={end} />
@@ -57,4 +57,9 @@ export default function Intake() {
       <footer style={{ fontSize: 11, color: '#888', textAlign: 'center', padding: 6 }}>Demo · invented personas only · messages are not stored</footer>
     </div>
   );
+}
+
+// Bot replies carry programme URLs; make them clickable like WhatsApp does.
+function linkify(s: string) {
+  return s.split(/(https:\/\/\S+)/).map((part, i) => i % 2 ? <a key={i} href={part} target="_blank" rel="noreferrer" style={{ color: '#0b57d0', textDecoration: 'underline' }}>{part}</a> : part);
 }

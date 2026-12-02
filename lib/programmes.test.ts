@@ -20,6 +20,7 @@ test('closing message is advisory and falls back without a partner', () => {
   expect(m).toContain('You may be eligible — confirm with the institution.');
   expect(m).toContain('Programmes that may fit (illustrative, from DBJ public info):');
   expect(m).toContain('Nearest partner:');
+  expect(m).toContain('https://dbankjm.com/m5-recovery/');
   const none = closingMessage('Thanks', { ...marcia, parish: 'Nowhere' as never });
   expect(none).toContain('Ask at any DBJ partner bank or MFI');
   for (const s of [m, none]) expect(s).not.toMatch(/approved|you will receive/i);
@@ -39,4 +40,8 @@ test('non-hurricane, collateral, non-ORBIT sector gets no recovery/guarantee/orb
 });
 test('programme text has no promise words', () => {
   for (const p of programmes) expect(`${p.name} ${p.purpose}`).not.toMatch(/approved|you will receive|guaranteed/i);
+});
+
+test('every programme links to its DBJ page', () => {
+  for (const p of programmes) expect(p.url).toMatch(/^https:\/\/dbankjm\.com\/[a-z0-9-]+\/$/);
 });
