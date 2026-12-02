@@ -1,5 +1,6 @@
 import { test, expect } from 'vitest';
 import { deriveMap, islandTotal, gapsFor, suppress, rng, ShownRow } from './gaps';
+import { synthetic } from './synthetic';
 import { PARISHES, type NeedRecord } from './schema';
 
 const BR: Record<string, number> = Object.fromEntries(PARISHES.map(p => [p, 2]));
@@ -24,9 +25,9 @@ test('empty parish is indistinguishable from hidden one', () => {
   expect(Object.keys(row(rs, 'Portland'))).toEqual(Object.keys(row(rs)));
 });
 test('recovery reach gap counts declined and waiting as not reached; funded as reached', () => {
-  const rs = ['unaware', 'declined', 'applied_waiting', 'aware_not_applied', 'funded'].map(s => rec({ recovery_status: s as any }));
+  const rs = ['unaware', 'declined', 'applied_waiting', 'aware_not_applied', 'funded'].map(s => rec({ recovery_status: s as NeedRecord['recovery_status'] }));
   const se = row(rs) as ShownRow;
-  expect(se.recoveryReachGap).toBeCloseTo(0.8);
+  expect(se.recoveryReachGap).toBeNull(); // 4 not funded / 1 funded: complement < k
   expect(se.affected).toBe(5);
   expect(se.valueJmd).toBe(5 * 2_500_000);
   expect(se.needPerBranchJmd).toBe(5 * 2_500_000 / 2);
@@ -52,4 +53,35 @@ test('gapsFor and rng', () => {
   expect(gapsFor(rec({ recovery_status: 'funded', aware_of_any_programme: true, has_collateral: true, missing_docs: [] }))).toEqual([]);
   expect(rng(1)()).toBe(rng(1)());
   expect([...suppress([{ key: 'a', n: 2 }, { key: 'b', n: 6 }], 5)].sort()).toEqual(['a', 'b']);
+});
+
+test('recoveryReachGap published when affected, not-funded and funded all pass k', () => {
+  const rs = [...Array(5).fill(rec()), ...Array(5).fill(rec({ recovery_status: 'funded' }))];
+  expect((row(rs) as ShownRow).recoveryReachGap).toBeCloseTo(0.5);
+});
+test('leak property: every implied count is 0 or >= 5', () => {
+  const ok = (c: number) => expect(c === 0 || c >= 5, `count ${c}`).toBe(true);
+  const hit = ['St. Elizabeth', 'Westmoreland', 'Hanover', 'St. James', 'Trelawny', 'Manchester'];
+  const sets = [1, 2, 3, 4, 5, 6].flatMap(seed => [60, 150, 400].map(c => synthetic(seed, c, hit)));
+  sets.push([...Array(5).fill(rec()), rec({ hurricane_impact: false, recovery_status: null })],
+    [...Array(7).fill(rec()), ...Array(3).fill(rec({ hurricane_impact: false, recovery_status: null }))],
+    [...Array(9).fill(rec()), rec({ recovery_status: 'funded' }), ...Array(5).fill(rec({ sector: 'Tourism' }))]);
+  let shown = 0;
+  for (const rs of sets) for (const r of deriveMap(rs, BR, W, 5)) {
+    if (!r.shown) continue; shown++;
+    ok(r.n);
+    if (r.affected !== null) { ok(r.affected); ok(r.n - r.affected); }
+    if (r.recoveryReachGap !== null) {
+      expect(r.affected).not.toBeNull();
+      const nf = Math.round(r.recoveryReachGap * r.affected!); ok(nf); ok(r.affected! - nf);
+    }
+    if (r.affected === null) { expect(r.recoveryReachGap).toBeNull(); expect(r.recoveryBreakdown).toEqual([]); expect(r.otherStatusesN).toBe(0); }
+    for (const v of Object.values(r.gapShares)) if (v !== null) { const c = Math.round(v * r.n); ok(c); ok(r.n - c); }
+    if (r.affected === null) expect(r.gapShares.recoveryReach).toBeNull();
+    r.sectors.forEach(s => ok(s.n)); ok(r.otherSectorsN);
+    ok(r.n - r.sectors.reduce((t, s) => t + s.n, 0));
+    r.recoveryBreakdown.forEach(b => ok(b.n)); ok(r.otherStatusesN);
+    if (r.affected !== null) ok(r.affected - r.recoveryBreakdown.reduce((t, b) => t + b.n, 0));
+  }
+  expect(shown).toBeGreaterThan(20);
 });

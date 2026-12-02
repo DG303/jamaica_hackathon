@@ -20,7 +20,7 @@ export type ShownRow = {
   needPerBranchJmd: number | null; // proxy: null = no partner branch
   affected: number | null; recoveryReachGap: number | null;
   recoveryBreakdown: { status: string; n: number }[]; otherStatusesN: number;
-  gapShares: Record<GapKey, number>; topBlockers: GapKey[]; partnerCoverageGap: number; score: number;
+  gapShares: Record<GapKey, number | null>; topBlockers: GapKey[]; partnerCoverageGap: number; score: number;
   sectors: { sector: string; n: number }[]; otherSectorsN: number;
 };
 export type ParishRow = HiddenRow | ShownRow;
@@ -53,6 +53,9 @@ export function suppress(cells: { key: string; n: number }[], k: number): Set<st
   return hidden;
 }
 
+// A derived count c out of published total T is publishable only if both c and T - c are 0 or >= k (ADR 0006).
+const ok = (c: number, T: number, k: number) => (c === 0 || c >= k) && (T - c === 0 || T - c >= k);
+
 export const islandTotal = (records: NeedRecord[], k: number): number | null => records.length >= k ? records.length : null;
 
 // Split cells into published ones and one merged "other" count (complementary suppression).
@@ -75,9 +78,13 @@ export function deriveMap(records: NeedRecord[], branches: Record<string, number
   const out = rows.map((r): ParishRow => {
     if (!r.n || hiddenParishes.has(r.parish)) return { parish: r.parish, branches: r.branches, shown: false }; // no numbers leave the module
     const affected = r.rs.filter(x => x.hurricane_impact);
-    const affectedOk = affected.length >= k; // Review Focus 4: small affected counts are not published
-    const recoveryReachGap = affectedOk ? affected.filter(x => x.recovery_status !== 'funded').length / affected.length : null;
-    const gapShares = Object.fromEntries(RECORD_GAPS.map(g => [g, r.rs.filter(x => gapsFor(x).includes(g)).length / r.n])) as Record<GapKey, number>;
+    const affectedOk = ok(affected.length, r.n, k); // Review Focus 4: small affected counts are not published
+    const notFunded = affected.filter(x => x.recovery_status !== 'funded').length;
+    const recoveryReachGap = affectedOk && affected.length > 0 && ok(notFunded, affected.length, k) ? notFunded / affected.length : null;
+    const gapShares = Object.fromEntries(RECORD_GAPS.map(g => {
+      const c = r.rs.filter(x => gapsFor(x).includes(g)).length;
+      return [g, ok(c, r.n, k) && (g !== 'recoveryReach' || affectedOk) ? c / r.n : null];
+    })) as Record<GapKey, number | null>;
     const partnerCoverageGap = r.branches === 0 ? 1 : (r.n / r.branches) / maxPerBranch;
     const score = !wSum ? 0 : Math.round(100 * (w.needValue * r.valueJmd / maxValue
       + w.recoveryReach * (recoveryReachGap ?? 0) + w.partnerCoverage * partnerCoverageGap) / wSum);
@@ -90,7 +97,7 @@ export function deriveMap(records: NeedRecord[], branches: Record<string, number
       needPerBranchJmd: r.branches ? r.valueJmd / r.branches : null,
       affected: affectedOk ? affected.length : null, recoveryReachGap,
       recoveryBreakdown: rec.shown.map(c => ({ status: c.key, n: c.n })), otherStatusesN: rec.other,
-      gapShares, topBlockers: RECORD_GAPS.filter(g => gapShares[g] > 0).sort((a, b) => gapShares[b] - gapShares[a]).slice(0, 3),
+      gapShares, topBlockers: RECORD_GAPS.filter(g => gapShares[g]).sort((a, b) => gapShares[b]! - gapShares[a]!).slice(0, 3),
       partnerCoverageGap, score,
       sectors: sec.shown.map(c => ({ sector: c.key, n: c.n })), otherSectorsN: sec.other,
     };
