@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { handleMessage } from './intake';
+import { handleMessage, markReplyUndelivered } from './intake';
 
 export function validMetaSignature(appSecret: string, rawBody: string, header: string | null): boolean {
   if (!header?.startsWith('sha256=')) return false;
@@ -18,15 +18,20 @@ export function extractTextMessages(payload: unknown): { from: string; text: str
   return out;
 }
 
-export async function sendWhatsAppText(to: string, body: string): Promise<void> {
+export async function sendWhatsAppText(to: string, body: string): Promise<boolean> {
   const { WHATSAPP_GRAPH_VERSION: v, WHATSAPP_PHONE_NUMBER_ID: id, WHATSAPP_TOKEN: tok } = process.env;
-  if (!v) { console.error('whatsapp_not_configured'); return; }
+  if (!v) { console.error('whatsapp_not_configured'); return false; }
   const res = await fetch(`https://graph.facebook.com/${v}/${id}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body } }),
   });
-  if (!res.ok) console.error('WhatsApp send failed, status', res.status);
+  if (!res.ok) {
+    // Meta's error code/title carry no phone number or message text; safe to log, and it's how you debug a 400.
+    const e = (await res.json().catch(() => ({})))?.error ?? {};
+    console.error('WhatsApp send failed, status', res.status, 'code', e.code, e.error_subcode ?? '', e.error_user_title ?? e.message ?? '');
+  }
+  return res.ok;
 }
 
 export const _seen = new Set<string>();
@@ -35,7 +40,8 @@ const VOICE = "Voice notes aren't supported yet — please type your message.";
 
 async function reply(from: string, text: string | null) {
   try {
-    await sendWhatsAppText(from, text === null ? VOICE : (await handleMessage(from, text)).reply);
+    const delivered = await sendWhatsAppText(from, text === null ? VOICE : (await handleMessage(from, text)).reply);
+    if (!delivered && text !== null) markReplyUndelivered(from);
   } catch {
     console.error('WhatsApp message handling failed'); // never log from/text
   }

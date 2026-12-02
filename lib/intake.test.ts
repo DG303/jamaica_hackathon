@@ -2,7 +2,7 @@ import { test, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('./claude', () => ({ claudeTurn: vi.fn() }));
 process.env.DB_PATH = ':memory:';
 import { claudeTurn } from './claude';
-import { handleMessage, _sessions } from './intake';
+import { handleMessage, markReplyUndelivered, _sessions } from './intake';
 import { CONSENT_MESSAGE, APOLOGY } from './prompts';
 import { getDb, allNeeds } from './db';
 import type { NeedRecord } from './schema';
@@ -81,4 +81,11 @@ test('STOP deletes the session without calling Claude, also for a brand-new sess
   expect(_sessions.has('s6')).toBe(false);
   expect(await handleMessage('s7', 'STOP')).toEqual({ reply: 'Stopped. Nothing was saved.', record: null });
   expect(_sessions.has('s7')).toBe(false); expect(claudeTurn).not.toHaveBeenCalled(); expect(allNeeds(getDb())).toHaveLength(0);
+});
+test('consent is re-shown when the reply carrying it was not delivered', async () => {
+  queue({ reply: 'A', need_record: null }, { reply: 'B', need_record: null }, { reply: 'C', need_record: null });
+  expect((await handleMessage('u1', 'hi')).reply).toContain(CONSENT_MESSAGE);
+  markReplyUndelivered('u1');
+  expect((await handleMessage('u1', 'hi')).reply).toBe(`${CONSENT_MESSAGE}\n\nB`);
+  expect((await handleMessage('u1', 'x')).reply).toBe('C');
 });

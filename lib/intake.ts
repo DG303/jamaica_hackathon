@@ -7,7 +7,13 @@ import { closingMessage } from './programmes';
 
 const IDLE_MS = 30 * 60_000;
 // ponytail: in-memory Map, single process; lost on restart by design (nothing persisted).
-export const _sessions = new Map<string, { history: Anthropic.MessageParam[]; lastSeen: number }>();
+export const _sessions = new Map<string, { history: Anthropic.MessageParam[]; lastSeen: number; consentShown?: boolean }>();
+
+// A channel that failed to deliver a reply calls this, so the next reply carries the consent notice again.
+export function markReplyUndelivered(sessionKey: string) {
+  const s = _sessions.get(sessionKey);
+  if (s) s.consentShown = false;
+}
 
 const MAX_USER_TURNS = 20;
 const locks = new Map<string, Promise<unknown>>();
@@ -30,7 +36,6 @@ async function inner(sessionKey: string, text: string): Promise<{ reply: string;
   if (/^\s*stop\s*$/i.test(text)) { _sessions.delete(sessionKey); return { reply: 'Stopped. Nothing was saved.', record: null }; }
   const now = Date.now();
   for (const [k, s] of _sessions) if (now - s.lastSeen > IDLE_MS) _sessions.delete(k);
-  const isNew = !_sessions.has(sessionKey);
   const s = _sessions.get(sessionKey) ?? { history: [], lastSeen: now };
   _sessions.set(sessionKey, s);
   s.lastSeen = now;
@@ -43,7 +48,8 @@ async function inner(sessionKey: string, text: string): Promise<{ reply: string;
   }
   if (!turn) return fail(sessionKey);
   s.history.push({ role: 'assistant', content: turn.reply });
-  let reply = isNew ? `${CONSENT_MESSAGE}\n\n${turn.reply}` : turn.reply;
+  let reply = s.consentShown ? turn.reply : `${CONSENT_MESSAGE}\n\n${turn.reply}`;
+  s.consentShown = true;
   if (turn.need_record) {
     try { insertNeed(getDb(), turn.need_record); } catch { return fail(sessionKey); }
     reply = closingMessage(reply, turn.need_record);

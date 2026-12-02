@@ -1,6 +1,6 @@
 import { test, expect, vi, beforeEach } from 'vitest';
 import { createHmac } from 'node:crypto';
-vi.mock('./intake', () => ({ handleMessage: vi.fn() }));
+vi.mock('./intake', () => ({ handleMessage: vi.fn(), markReplyUndelivered: vi.fn() }));
 import { handleMessage } from './intake';
 import { validMetaSignature, extractTextMessages, sendWhatsAppText, _pending, _seen } from './whatsapp';
 import { GET, POST } from '../app/api/whatsapp/route';
@@ -102,4 +102,10 @@ test('missing WHATSAPP_GRAPH_VERSION is a config error: static log, no fetch', a
   await sendWhatsAppText('18765550100', 'private text');
   expect(fetch).not.toHaveBeenCalled(); expect(spy.mock.calls).toEqual([['whatsapp_not_configured']]);
   spy.mockRestore();
+});
+test('sendWhatsAppText reports delivery', async () => {
+  expect(await sendWhatsAppText('1876', 'yo')).toBe(true);
+  vi.mocked(fetch).mockResolvedValue(new Response('{}', { status: 400 }));
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  expect(await sendWhatsAppText('1876', 'yo')).toBe(false);
 });
